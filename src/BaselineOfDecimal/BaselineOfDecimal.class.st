@@ -22,9 +22,10 @@ BaselineOfDecimal >> baseline: spec [
 	spec for: #common do: [
 			spec
 				package: 'Decimal';
-				package: 'Decimal-Tests' with: [ spec requires: #( 'Decimal' ) ].
+				package: 'Decimal-Inspector' with: [ spec requires: #( 'Decimal' ) ];
+				package: 'Decimal-Tests' with: [ spec requires: #( 'Decimal' 'Decimal-Inspector' ) ].
 			spec
 				group: 'Core' with: #( 'Decimal' );
-				group: 'default' with: #( 'Core' );
+				group: 'default' with: #( 'Core' 'Decimal-Inspector' );
 				group: 'Tests' with: #( 'default' 'Decimal-Tests' ) ]
 ]

@@ -9,6 +9,23 @@ Class {
 	#tag : 'Numbers'
 }
 
+{ #category : 'private' }
+DecimalContextTest >> stepsIn: aDecimalContext do: aBlock [
+	"Answer the text of a long computation in the context of the process, and the signals it gave. aBlock runs after each step."
+
+	| number |
+	number := 1 asDecimal.
+	1 to: 500 do: [ :each |
+			number := number * '1.0123456789' asDecimal + (1 asDecimal / each).
+			each \\ 50 = 0 ifTrue: [ number := number sqrt + number ln ].
+			aBlock value ].
+	^ {
+		  number printString.
+		  aDecimalContext signals.
+		  aDecimalContext precision.
+		  (aDecimalContext == DecimalContext current) }
+]
+
 { #category : 'tests' }
 DecimalContextTest >> testAProcessBeginsWithTheDefaultContext [
 
@@ -122,6 +139,32 @@ DecimalContextTest >> testOverflow [
 				           yourself.
 			self assert: ('1E+10' asDecimalIn: context) printString equals: text.
 			self assertCollection: context signals hasSameElements: #( #overflow #inexact #rounded ) ]
+]
+
+{ #category : 'tests' }
+DecimalContextTest >> testProcessesDoNotDisturbEachOther [
+	"Eight processes with their own contexts, which take turns after each step and are also interrupted at any place, give the results and the signals they give alone."
+
+	| contexts alone together done ticker switches |
+	contexts := DecimalRounding modes withIndexCollect: [ :mode :index | DecimalContext precision: index * 5 rounding: mode ].
+	alone := contexts collect: [ :each | each during: [ :context | self stepsIn: context do: [ ] ] ].
+	together := Array new: contexts size.
+	done := Semaphore new.
+	switches := 0.
+	ticker := [ [ (Delay forMilliseconds: 1) wait ] repeat ]
+		          forkAt: Processor activePriority + 1
+		          named: 'Interrupts the processes of a test'.
+	contexts doWithIndex: [ :each :index |
+			[
+				[
+					together at: index put: (each during: [ :context |
+								 self stepsIn: context do: [
+										 switches := switches + 1.
+										 Processor yield ] ]) ] ensure: [ done signal ] ] fork ].
+	[ contexts do: [ :each | done wait ] ] ensure: [ ticker terminate ].
+	self assert: switches equals: contexts size * 500.
+	self assert: together equals: alone.
+	self assert: (alone collect: [ :each | each first ] as: Set) size equals: contexts size
 ]
 
 { #category : 'tests' }
