@@ -1,0 +1,3 @@
+.DS_Store
+# The official test cases, which the tests download.
+/test-data/
