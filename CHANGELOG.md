@@ -14,3 +14,8 @@
   are right to the last digit, for any precision.
 - The formats of IEEE 754 with 32, 64 and 128 bits, to bytes and back, with
   packed decimal digits or with a binary integer, and in both orders of bytes.
+- Decimal numbers work with the integers, fractions and scaled decimals of Pharo:
+  the exact result is rounded once. Comparison with floats is exact, and
+  arithmetic with them is refused. Equal numbers have the same hash.
+- `floor`, `rounded`, `//`, `roundTo:`, `sqrt` and the other messages that numbers
+  understand in Pharo.

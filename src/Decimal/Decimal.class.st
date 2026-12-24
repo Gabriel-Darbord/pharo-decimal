@@ -157,6 +157,15 @@ Decimal >> / aNumber [
 		  ifFalse: [ self adapt: aNumber andSend: #/ ]
 ]
 
+{ #category : 'arithmetic' }
+Decimal >> // aNumber [
+	"Answer the Integer below the quotient, or equal to it. No digit of it is lost, whatever the precision of the context. See divideInteger: for the operation of the specification."
+
+	^ aNumber isNumber
+		  ifTrue: [ self quotientBy: aNumber rounded: #floor ]
+		  ifFalse: [ aNumber adaptToNumber: self andSend: #'//' ]
+]
+
 { #category : 'comparing' }
 Decimal >> < aNumber [
 	"To compare with a NaN is an invalid operation."
@@ -201,6 +210,15 @@ Decimal >> >= aNumber [
 ]
 
 { #category : 'arithmetic' }
+Decimal >> \\ aNumber [
+	"Answer what // leaves. It has the sign of aNumber. The exact value is rounded once."
+
+	^ aNumber isNumber
+		  ifTrue: [ self minus: self // aNumber times: aNumber ]
+		  ifFalse: [ aNumber adaptToNumber: self andSend: #'\\' ]
+]
+
+{ #category : 'arithmetic' }
 Decimal >> abs [
 
 	^ self absIn: DecimalContext current
@@ -230,6 +248,40 @@ Decimal >> adapt: anObject andSend: aSymbol [
 ]
 
 { #category : 'converting' }
+Decimal >> adaptToFloat: aFloat andCompare: aSymbol [
+
+	^ aFloat asDecimal perform: aSymbol with: self
+]
+
+{ #category : 'converting' }
+Decimal >> adaptToFloat: aFloat andSend: aSymbol [
+	"A Float is seldom the number that a person wrote, so it takes no part in decimal arithmetic without a decision."
+
+	^ aFloat asDecimalOperand
+]
+
+{ #category : 'converting' }
+Decimal >> adaptToFraction: aFraction andCompare: aSymbol [
+
+	^ self isNaN
+		  ifTrue: [ Decimal one perform: aSymbol with: self ]
+		  ifFalse: [ (self orderFromFraction: aFraction) negated perform: aSymbol with: 0 ]
+]
+
+{ #category : 'converting' }
+Decimal >> adaptToFraction: aFraction andSend: aSymbol [
+	"The exact result is rounded once. For an operation without its own rule, the fraction becomes a decimal number first."
+
+	| context |
+	context := DecimalContext current.
+	aSymbol = #+ ifTrue: [ ^ self addFraction: aFraction in: context ].
+	aSymbol = #- ifTrue: [ ^ self copyNegate addFraction: aFraction in: context ].
+	aSymbol = #* ifTrue: [ ^ self multiply: aFraction numerator by: aFraction denominator in: context ].
+	aSymbol = #/ ifTrue: [ ^ self divideFraction: aFraction in: context ].
+	^ aFraction asDecimal perform: aSymbol with: self
+]
+
+{ #category : 'converting' }
 Decimal >> adaptToInteger: anInteger andCompare: aSymbol [
 
 	^ anInteger asDecimal perform: aSymbol with: self
@@ -253,6 +305,12 @@ Decimal >> add: aNumber in: aDecimalContext [
 	^ self with: aNumber in: aDecimalContext do: [ :other | self plus: other negative: other isSigned in: aDecimalContext ]
 ]
 
+{ #category : 'private' }
+Decimal >> addFraction: aFraction in: aDecimalContext [
+
+	^ self in: aDecimalContext do: [ self plus: aFraction numerator over: aFraction denominator in: aDecimalContext ]
+]
+
 { #category : 'converting' }
 Decimal >> asDecimal [
 
@@ -270,6 +328,24 @@ Decimal >> asDecimalIn: aDecimalContext [
 Decimal >> asDecimalOperand [
 
 	^ self
+]
+
+{ #category : 'converting' }
+Decimal >> asFraction [
+
+	^ self error: 'An infinity or a NaN is not a fraction'
+]
+
+{ #category : 'converting' }
+Decimal >> asTrueFraction [
+
+	^ self asFraction
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> ceiling [
+
+	^ self integerRounded: #ceiling
 ]
 
 { #category : 'private' }
@@ -370,6 +446,15 @@ Decimal >> divide: aNumber in: aDecimalContext [
 	^ self with: aNumber in: aDecimalContext do: [ :other | self over: other in: aDecimalContext ]
 ]
 
+{ #category : 'private' }
+Decimal >> divideFraction: aFraction in: aDecimalContext [
+	"Answer aFraction divided by me."
+
+	^ self
+		  in: aDecimalContext
+		  do: [ aFraction numerator asDecimal over: (self exactProductWith: aFraction denominator asDecimal) in: aDecimalContext ]
+]
+
 { #category : 'arithmetic' }
 Decimal >> divideInteger: aNumber [
 
@@ -388,6 +473,12 @@ Decimal >> engineeringString [
 	"Answer my text in engineering notation, where the exponent is a multiple of three: 12.5E+3 rather than 1.25E+4."
 
 	^ String streamContents: [ :stream | self printOn: stream engineering: true ]
+]
+
+{ #category : 'testing' }
+Decimal >> even [
+
+	^ self isIntegral and: [ self isOddIntegral not ]
 ]
 
 { #category : 'private' }
@@ -426,6 +517,12 @@ Decimal >> fitting: aFormatContext in: aDecimalContext [
 	^ aDecimalContext signal: silent signalBits text: 'The number does not fit in the format' result: result
 ]
 
+{ #category : 'truncation and round off' }
+Decimal >> floor [
+
+	^ self integerRounded: #floor
+]
+
 { #category : 'arithmetic' }
 Decimal >> fusedMultiply: aNumber add: anotherNumber [
 
@@ -458,6 +555,13 @@ Decimal >> in: aDecimalContext do: aBlock [
 	"Answer the value of aBlock. A NaN answers itself instead."
 
 	^ aBlock value
+]
+
+{ #category : 'private' }
+Decimal >> integerRounded: aSymbol [
+	"Answer the integer near me on the side that aSymbol tells, whatever the context."
+
+	^ self error: 'An infinity or a NaN has no integer part'
 ]
 
 { #category : 'private' }
@@ -537,6 +641,12 @@ Decimal >> isOrderedWith: aDecimal [
 ]
 
 { #category : 'testing' }
+Decimal >> isPowerOfTwo [
+
+	^ false
+]
+
+{ #category : 'testing' }
 Decimal >> isQuietNaN [
 
 	^ false
@@ -595,6 +705,12 @@ Decimal >> lnIn: aDecimalContext [
 ]
 
 { #category : 'functions' }
+Decimal >> log [
+
+	^ self log10
+]
+
+{ #category : 'functions' }
 Decimal >> log10 [
 
 	^ self log10In: DecimalContext current
@@ -605,6 +721,15 @@ Decimal >> log10In: aDecimalContext [
 	"Answer my logarithm in base 10, rounded to the nearest number and half to even, whatever the rounding of the context. For a power of ten it is an integer."
 
 	^ self in: aDecimalContext do: [ self logarithmIn: aDecimalContext or: [ self decimalLogarithmIn: aDecimalContext ] ]
+]
+
+{ #category : 'functions' }
+Decimal >> log: aNumber [
+	"Answer my logarithm in the base aNumber. It is computed with ten digits more and then rounded."
+
+	^ DecimalContext current
+		  withMoreDigits: 10
+		  do: [ :context | (self lnIn: context) divide: (aNumber asDecimalOperand lnIn: context) in: context ]
 ]
 
 { #category : 'private' }
@@ -723,6 +848,15 @@ Decimal >> magnitudeTotalOrderFrom: aDecimal [
 ]
 
 { #category : 'comparing' }
+Decimal >> max: aNumber [
+	"Answer the larger one. Among decimal numbers and integers it is the operation of the specification, for which a NaN gives way to a number."
+
+	^ (aNumber isNumber and: [ aNumber isDecimal or: [ aNumber isInteger ] ])
+		  ifTrue: [ self max: aNumber in: DecimalContext current ]
+		  ifFalse: [ super max: aNumber ]
+]
+
+{ #category : 'comparing' }
 Decimal >> max: aNumber in: aDecimalContext [
 	"Answer the larger one, rounded as the context asks. A quiet NaN gives way to a number. Of two equal numbers I take the one that comes last in the total order."
 
@@ -740,6 +874,14 @@ Decimal >> maxMagnitude: aNumber in: aDecimalContext [
 	"Answer the one farther from zero. When both are as far, answer their maximum."
 
 	^ self choose: aNumber in: aDecimalContext by: [ :other | (self magnitudeOrderThenTotalOrderFrom: other) >= 0 ]
+]
+
+{ #category : 'comparing' }
+Decimal >> min: aNumber [
+
+	^ (aNumber isNumber and: [ aNumber isDecimal or: [ aNumber isInteger ] ])
+		  ifTrue: [ self min: aNumber in: DecimalContext current ]
+		  ifFalse: [ super min: aNumber ]
 ]
 
 { #category : 'comparing' }
@@ -768,6 +910,16 @@ Decimal >> minus [
 	^ self minusIn: DecimalContext current
 ]
 
+{ #category : 'private' }
+Decimal >> minus: anInteger times: aNumber [
+
+	| context |
+	context := DecimalContext current.
+	anInteger = 0 ifTrue: [ ^ self plusIn: context ].
+	(aNumber isFraction and: [ aNumber isInteger not ]) ifTrue: [ ^ self - (anInteger * aNumber) ].
+	^ aNumber asDecimalOperand fusedMultiply: anInteger negated add: self in: context
+]
+
 { #category : 'arithmetic' }
 Decimal >> minusIn: aDecimalContext [
 	"Answer 0 - myself. Minus zero is an answer only when the rounding is #floor. See copyNegate, which only changes the sign."
@@ -779,6 +931,13 @@ Decimal >> minusIn: aDecimalContext [
 Decimal >> multiply: aNumber [
 
 	^ self multiply: aNumber in: DecimalContext current
+]
+
+{ #category : 'private' }
+Decimal >> multiply: anInteger by: aDivisor in: aDecimalContext [
+	"Answer me times anInteger / aDivisor. The divisor is more than zero."
+
+	^ self in: aDecimalContext do: [ (self exactProductWith: anInteger asDecimal) over: aDivisor asDecimal in: aDecimalContext ]
 ]
 
 { #category : 'arithmetic' }
@@ -870,6 +1029,14 @@ Decimal >> nextToward: aNumber in: aDecimalContext [
 				  ifFalse: [ aDecimalContext signalNeighbour: (self neighbourIn: aDecimalContext negative: order > 0) ] ]
 ]
 
+{ #category : 'functions' }
+Decimal >> nthRoot: anInteger [
+
+	^ anInteger = 1
+		  ifTrue: [ self plus ]
+		  ifFalse: [ self raisedToFraction: 1 / anInteger ]
+]
+
 { #category : 'testing' }
 Decimal >> numberClass [
 
@@ -883,9 +1050,22 @@ Decimal >> numberClassIn: aDecimalContext [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'testing' }
+Decimal >> odd [
+	"A number that is not an integer is neither even nor odd."
+
+	^ self isIntegral and: [ self isOddIntegral ]
+]
+
 { #category : 'private' }
 Decimal >> orderFrom: aDecimal [
 	"Answer -1, 0 or 1 when I am less than, equal to or more than aDecimal. Neither of us is a NaN."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+Decimal >> orderFromFraction: aFraction [
 
 	^ self subclassResponsibility
 ]
@@ -921,6 +1101,12 @@ Decimal >> plus [
 
 { #category : 'private' }
 Decimal >> plus: aDecimal negative: aBoolean in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+Decimal >> plus: anInteger over: aDivisor in: aDecimalContext [
 
 	^ self subclassResponsibility
 ]
@@ -1020,6 +1206,56 @@ Decimal >> quantumKey [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'arithmetic' }
+Decimal >> quo: aNumber [
+	"Answer the integer part of the quotient as an Integer. No digit of it is lost, whatever the precision of the context."
+
+	^ self quotientBy: aNumber rounded: #down
+]
+
+{ #category : 'private' }
+Decimal >> quotientBy: aNumber rounded: aSymbol [
+
+	^ self integerRounded: aSymbol
+]
+
+{ #category : 'private' }
+Decimal >> quotientBy: aDecimal withoutDigits: aSymbol [
+	"Divide by an infinity, whose quotient is nearer to zero than any number, or by a NaN."
+
+	aDecimal isNaN ifTrue: [ ^ aDecimal integerRounded: aSymbol ].
+	self isZero ifTrue: [ ^ 0 ].
+	^ (DecimalFinite negative: negative ~~ aDecimal isSigned coefficient: 1 exponent: -1) integerRounded: aSymbol
+]
+
+{ #category : 'functions' }
+Decimal >> raisedTo: aNumber [
+	"Answer me to the power of aNumber. Zero to the power of zero is an invalid operation, as the specification says."
+
+	^ (aNumber isFraction and: [ aNumber isInteger not ])
+		  ifTrue: [ self raisedToFraction: aNumber ]
+		  ifFalse: [ self power: aNumber ]
+]
+
+{ #category : 'functions' }
+Decimal >> raisedToFraction: aFraction [
+	"It is computed with ten digits more and then rounded. A negative number has a root when the denominator is odd."
+
+	| root |
+	(negative and: [ aFraction denominator odd ]) ifFalse: [
+		^ DecimalContext current withMoreDigits: 10 do: [ :context | self power: (aFraction asDecimalIn: context) in: context ] ].
+	root := self copyNegate raisedToFraction: aFraction.
+	^ aFraction numerator odd
+		  ifTrue: [ root copyNegate ]
+		  ifFalse: [ root ]
+]
+
+{ #category : 'functions' }
+Decimal >> raisedToInteger: anInteger [
+
+	^ self power: anInteger
+]
+
 { #category : 'private' }
 Decimal >> rankInTotalOrder [
 	"Answer 0 for a number, 1 for a signaling NaN and 2 for a quiet one."
@@ -1038,6 +1274,13 @@ Decimal >> reduceIn: aDecimalContext [
 	"Answer my value without zeros at its end: 1.200 gives 1.2 and 1200 gives 1.2E+3."
 
 	^ self in: aDecimalContext do: [ (self asDecimalIn: aDecimalContext) withoutTrailingZerosIn: aDecimalContext ]
+]
+
+{ #category : 'arithmetic' }
+Decimal >> rem: aNumber [
+	"Answer what quo: leaves. It has my sign. The exact value is rounded once."
+
+	^ self minus: (self quo: aNumber) times: aNumber
 ]
 
 { #category : 'arithmetic' }
@@ -1096,6 +1339,26 @@ Decimal >> rotatedBy: anInteger precision: anotherInteger [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'truncation and round off' }
+Decimal >> round: anInteger [
+	"Answer me with anInteger digits after the point, rounded as the context asks."
+
+	^ self roundedTo: anInteger
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> roundDownTo: aNumber [
+
+	^ (self quotientBy: aNumber rounded: #floor) asDecimal * aNumber
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> roundTo: aNumber [
+	"Answer the multiple of aNumber nearest to me. Half a multiple is rounded away from zero."
+
+	^ (self quotientBy: aNumber rounded: #halfUp) asDecimal * aNumber
+]
+
 { #category : 'rounding' }
 Decimal >> roundToIntegralExact [
 
@@ -1120,6 +1383,19 @@ Decimal >> roundToIntegralValueIn: aDecimalContext [
 	"Answer me rounded to an integer, as a decimal number, without any signal for it. The precision has no part in it."
 
 	^ self in: aDecimalContext do: [ self integralIn: aDecimalContext signaling: false ]
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> roundUpTo: aNumber [
+
+	^ (self quotientBy: aNumber rounded: #ceiling) asDecimal * aNumber
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> rounded [
+	"Answer the nearest Integer. As for the other numbers of Pharo, a half is rounded away from zero. See roundToIntegralValue for the rounding of the context."
+
+	^ self integerRounded: #halfUp
 ]
 
 { #category : 'rounding' }
@@ -1202,6 +1478,13 @@ Decimal >> shiftedBy: anInteger precision: anotherInteger [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'testing' }
+Decimal >> signBit [
+	"Answer 1 when I have a minus, as -0 has too."
+
+	^ negative asBit
+]
+
 { #category : 'private' }
 Decimal >> signOfOne [
 
@@ -1221,6 +1504,12 @@ Decimal >> signOfZeroIn: aDecimalContext else: aBoolean [
 Decimal >> signed: aBoolean in: aDecimalContext [
 
 	^ self subclassResponsibility
+]
+
+{ #category : 'functions' }
+Decimal >> sqrt [
+
+	^ self squareRoot
 ]
 
 { #category : 'functions' }
@@ -1292,6 +1581,19 @@ Decimal >> trimmed [
 	"Answer my value without zeros at the end of its fraction: 1.200 gives 1.2, and 1200 stays. With a positive exponent every zero at the end goes. Nothing is rounded."
 
 	^ self
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> truncateTo: aNumber [
+
+	^ (self quotientBy: aNumber rounded: #down) asDecimal * aNumber
+]
+
+{ #category : 'truncation and round off' }
+Decimal >> truncated [
+	"Answer my integer part as an Integer. Nothing is lost but what comes after the point."
+
+	^ self integerRounded: #down
 ]
 
 { #category : 'private' }

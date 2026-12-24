@@ -658,3 +658,21 @@ DecimalContext >> traps: aCollection [
 
 	traps := aCollection inject: 0 into: [ :mask :each | mask bitOr: (self class maskOf: each) ]
 ]
+
+{ #category : 'private' }
+DecimalContext >> withMoreDigits: anInteger do: aBlock [
+	"Answer the value of aBlock rounded to my precision. aBlock gets a context with anInteger digits more and room for all exponents, for the steps of a function. I get their signals, but for those about the exponent."
+
+	| wide result |
+	wide := self copy.
+	wide
+		clearSignals;
+		clamp: false;
+		precision: precision + anInteger;
+		maximumExponent: 999999999999;
+		minimumExponent: -999999999999;
+		rounding: #halfEven.
+	result := (aBlock value: wide) asDecimalIn: self.
+	signaled := signaled bitOr: (wide signalBits bitAnd: InvalidOperation + DivisionByZero + Inexact + Rounded).
+	^ result
+]

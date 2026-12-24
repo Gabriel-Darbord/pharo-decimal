@@ -39,14 +39,14 @@ DecimalTestCase class >> initialize [
 	   nextplus nextPlusIn: nexttoward nextToward:in: or logicalOr:in: plus plusIn: power power:in: quantize quantize:in:
 	   reduce reduceIn: remainder remainder:in: remaindernear remainderNear:in: rotate rotate:in: scaleb scaleB:in: shift shift:in:
 	   squareroot squareRootIn: subtract subtract:in: tointegral roundToIntegralValueIn: tointegralx roundToIntegralExactIn:
-	   xor logicalXor:in: ) pairsDo: [ :name :selector | Operations at: name asString put: selector ].
+	   xor logicalXor:in: ) pairsDo: [ :key :selector | Operations at: key asString put: selector ].
 	"The files tell apart several causes that the specification puts together as one signal."
 	Conditions := Dictionary new.
 	#( clamped clamped rounded rounded inexact inexact subnormal subnormal underflow underflow overflow overflow division_by_zero
 	   divisionByZero invalid_operation invalidOperation conversion_syntax invalidOperation division_impossible invalidOperation
 	   division_undefined invalidOperation insufficient_storage invalidOperation invalid_context invalidOperation ) pairsDo: [
-		:name
-		:signal | Conditions at: name asString put: signal ]
+		:key
+		:signal | Conditions at: key asString put: signal ]
 ]
 
 { #category : 'accessing' }
@@ -185,7 +185,7 @@ DecimalTestCase >> resultWithoutContext: numbers [
 	operation = 'copynegate' ifTrue: [ ^ numbers first copyNegate ].
 	operation = 'copysign' ifTrue: [ ^ numbers first copySign: numbers second ].
 	operation = 'trim' ifTrue: [ ^ numbers first trimmed ].
-	(operation = 'copy' or: [ operation = 'canonical' ]) ifTrue: [ ^ numbers first ].
+	(#( 'copy' 'canonical' ) includes: operation) ifTrue: [ ^ numbers first ].
 	operation = 'rescale' ifTrue: [ ^ self rescaled: numbers ].
 	^ self error: 'Unknown operation'
 ]

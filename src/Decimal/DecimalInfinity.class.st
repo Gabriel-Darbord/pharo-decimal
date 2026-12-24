@@ -24,6 +24,14 @@ DecimalInfinity >> asDecimalIn: aDecimalContext [
 	^ self
 ]
 
+{ #category : 'converting' }
+DecimalInfinity >> asFloat [
+
+	^ negative
+		  ifTrue: [ Float negativeInfinity ]
+		  ifFalse: [ Float infinity ]
+]
+
 { #category : 'private' }
 DecimalInfinity >> decimalLogarithmIn: aDecimalContext [
 
@@ -117,6 +125,12 @@ DecimalInfinity >> orderFrom: aDecimal [
 ]
 
 { #category : 'private' }
+DecimalInfinity >> orderFromFraction: aFraction [
+
+	^ self signOfOne
+]
+
+{ #category : 'private' }
 DecimalInfinity >> over: aDecimal in: aDecimalContext [
 
 	^ aDecimal isInfinite
@@ -130,6 +144,12 @@ DecimalInfinity >> plus: aDecimal negative: aBoolean in: aDecimalContext [
 	^ (aDecimal isInfinite and: [ negative ~= aBoolean ])
 		  ifTrue: [ aDecimalContext invalid: 'Infinity minus infinity' ]
 		  ifFalse: [ self ]
+]
+
+{ #category : 'private' }
+DecimalInfinity >> plus: anInteger over: aDivisor in: aDecimalContext [
+
+	^ self
 ]
 
 { #category : 'private' }
@@ -193,6 +213,12 @@ DecimalInfinity >> setNegative: aBoolean [
 DecimalInfinity >> shiftedBy: anInteger precision: anotherInteger [
 
 	^ self
+]
+
+{ #category : 'testing' }
+DecimalInfinity >> sign [
+
+	^ self signOfOne
 ]
 
 { #category : 'private' }

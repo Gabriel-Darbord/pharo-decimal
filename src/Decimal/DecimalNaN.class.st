@@ -34,6 +34,12 @@ DecimalNaN >> asDecimalIn: aDecimalContext [
 		  ifFalse: [ aDecimalContext invalid: 'The payload of the NaN has too many digits' ]
 ]
 
+{ #category : 'converting' }
+DecimalNaN >> asFloat [
+
+	^ Float nan
+]
+
 { #category : 'comparing' }
 DecimalNaN >> hash [
 
@@ -124,6 +130,13 @@ DecimalNaN >> setNegative: aBoolean signaling: anotherBoolean payload: anInteger
 	negative := aBoolean.
 	signaling := anotherBoolean.
 	payload := anInteger
+]
+
+{ #category : 'testing' }
+DecimalNaN >> sign [
+	"A NaN is neither more nor less than zero."
+
+	^ 0
 ]
 
 { #category : 'private' }

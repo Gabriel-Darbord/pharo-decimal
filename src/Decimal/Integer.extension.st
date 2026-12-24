@@ -20,6 +20,13 @@ Integer >> asDecimal [
 ]
 
 { #category : '*Decimal' }
+Integer >> asDecimalIn: aDecimalContext [
+	"Answer the decimal number equal to me, rounded as aDecimalContext asks."
+
+	^ self asDecimal asDecimalIn: aDecimalContext
+]
+
+{ #category : '*Decimal' }
 Integer >> asDecimalOperand [
 
 	^ self asDecimal
