@@ -157,13 +157,13 @@ DecimalFinite >> divideBy: aDecimal in: aDecimalContext into: aBlock [
 	| place gap dividend divisor quotient |
 	aDecimal isFinite ifFalse: [ ^ aBlock value: 0 value: coefficient value: exponent ].
 	place := exponent min: aDecimal exponent.
-	coefficient = 0 ifTrue: [ ^ aBlock value: 0 value: 0 value: place ].
+	coefficient == 0 ifTrue: [ ^ aBlock value: 0 value: 0 value: place ].
 	gap := self adjustedExponent - aDecimal adjustedExponent.
 	gap > aDecimalContext precision ifTrue: [ ^ aDecimalContext invalid: 'The quotient has too many digits' ].
 	dividend := coefficient * (DecimalDigits tenTo: exponent - place).
 	gap < 0 ifTrue: [ ^ aBlock value: 0 value: dividend value: place ].
 	divisor := aDecimal coefficient * (DecimalDigits tenTo: aDecimal exponent - place).
-	quotient := dividend // divisor.
+	quotient := dividend quo: divisor.
 	^ quotient < (DecimalDigits tenTo: aDecimalContext precision)
 		  ifTrue: [ aBlock value: quotient value: dividend - (quotient * divisor) value: place ]
 		  ifFalse: [ aDecimalContext invalid: 'The quotient has too many digits' ]
@@ -248,14 +248,21 @@ DecimalFinite >> exactRoot: anInteger of: aNumber [
 DecimalFinite >> exactValue [
 	"Answer the integer or the reduced fraction equal to me."
 
-	| value zeros |
-	coefficient = 0 ifTrue: [ ^ 0 ].
+	| value zeros places twos |
+	coefficient == 0 ifTrue: [ ^ 0 ].
 	value := negative
 		         ifTrue: [ coefficient negated ]
 		         ifFalse: [ coefficient ].
-	exponent >= 0 ifTrue: [ ^ value * (DecimalDigits tenTo: exponent) ].
+	exponent = 0 ifTrue: [ ^ value ].
+	exponent > 0 ifTrue: [ ^ value * (DecimalDigits tenTo: exponent) ].
 	zeros := DecimalDigits trailingZerosIn: coefficient atMost: exponent negated.
-	^ value // (DecimalDigits tenTo: zeros) / (DecimalDigits tenTo: exponent negated - zeros)
+	zeros > 0 ifTrue: [ value := value quo: (DecimalDigits tenTo: zeros) ].
+	places := exponent negated - zeros.
+	places = 0 ifTrue: [ ^ value ].
+	twos := value lowBit - 1 min: places.
+	(twos > 0 or: [ value \\ 5 ~= 0 ]) ifFalse: [ ^ value / (DecimalDigits tenTo: places) ].
+	"Without a zero at the end, the digits are not a multiple of both 2 and 5, so nothing more can be taken out of the fraction."
+	^ Fraction numerator: (value bitShift: twos negated) denominator: ((DecimalDigits tenTo: places) bitShift: twos negated)
 ]
 
 { #category : 'accessing' }
@@ -406,7 +413,7 @@ DecimalFinite >> isSubnormalIn: aDecimalContext [
 { #category : 'testing' }
 DecimalFinite >> isZero [
 
-	^ coefficient = 0
+	^ coefficient == 0
 ]
 
 { #category : 'private' }
@@ -475,13 +482,14 @@ DecimalFinite >> logicalBits: anInteger [
 
 { #category : 'private' }
 DecimalFinite >> magnitudeOrderFrom: aDecimal [
-	"Compare without the signs. The first digits are compared by their place before any zero is added, so that a large exponent costs nothing."
+	"Compare without the signs. When the exponents are not close, the first digits are compared by their place before any zero is added, so that a large exponent costs nothing."
 
 	| other gap |
 	other := aDecimal coefficient.
 	gap := exponent - aDecimal exponent.
-	(gap = 0 or: [ coefficient = 0 or: [ other = 0 ] ]) ifTrue: [ ^ (coefficient - other) sign ].
-	self adjustedExponent = aDecimal adjustedExponent ifFalse: [ ^ (self adjustedExponent - aDecimal adjustedExponent) sign ].
+	(gap = 0 or: [ coefficient == 0 or: [ other == 0 ] ]) ifTrue: [ ^ (coefficient - other) sign ].
+	(gap abs > 12 and: [ self adjustedExponent ~= aDecimal adjustedExponent ]) ifTrue: [
+		^ (self adjustedExponent - aDecimal adjustedExponent) sign ].
 	^ gap > 0
 		  ifTrue: [ (coefficient * (DecimalDigits tenTo: gap) - other) sign ]
 		  ifFalse: [ (coefficient - (other * (DecimalDigits tenTo: gap negated))) sign ]
@@ -590,7 +598,7 @@ DecimalFinite >> orderFrom: aDecimal [
 
 	| sign |
 	aDecimal isFinite ifFalse: [ ^ (aDecimal orderFrom: self) negated ].
-	(negative = aDecimal isSigned or: [ coefficient = 0 and: [ aDecimal isZero ] ]) ifFalse: [ ^ self signOfOne ].
+	(negative = aDecimal isSigned or: [ coefficient == 0 and: [ aDecimal isZero ] ]) ifFalse: [ ^ self signOfOne ].
 	sign := self magnitudeOrderFrom: aDecimal.
 	^ negative
 		  ifTrue: [ sign negated ]
@@ -619,29 +627,31 @@ DecimalFinite >> orderFromFraction: aFraction [
 
 { #category : 'private' }
 DecimalFinite >> over: aDecimal in: aDecimalContext [
-	"Divide with one digit more than the precision. When something is left after it, a last digit that is 0 or 5 grows by one, so that the rounding that follows is right."
+	"Divide with one digit more than the precision. When something is left after it, a last digit 1 stands for it, so that the rounding that follows is right."
 
 	| sign shift dividend divisor quotient ideal place zeros |
 	sign := negative ~~ aDecimal isSigned.
 	aDecimal isFinite ifFalse: [ ^ aDecimalContext tinyZero: sign ].
 	aDecimal isZero ifTrue: [ ^ self overZero: sign in: aDecimalContext ].
 	ideal := exponent - aDecimal exponent.
-	coefficient = 0 ifTrue: [ ^ aDecimalContext negative: sign coefficient: 0 exponent: ideal ].
+	coefficient == 0 ifTrue: [ ^ aDecimalContext negative: sign coefficient: 0 exponent: ideal ].
 	dividend := coefficient.
 	divisor := aDecimal coefficient.
 	shift := (DecimalDigits countIn: divisor) - (DecimalDigits countIn: dividend) + aDecimalContext precision + 1.
 	shift >= 0
 		ifTrue: [ dividend := dividend * (DecimalDigits tenTo: shift) ]
 		ifFalse: [ divisor := divisor * (DecimalDigits tenTo: shift negated) ].
-	quotient := dividend // divisor.
+	quotient := dividend quo: divisor.
 	place := ideal - shift.
 	quotient * divisor = dividend
 		ifTrue: [
 				place < ideal ifTrue: [
 						zeros := DecimalDigits trailingZerosIn: quotient atMost: shift.
-						quotient := quotient // (DecimalDigits tenTo: zeros).
+						quotient := quotient quo: (DecimalDigits tenTo: zeros).
 						place := place + zeros ] ]
-		ifFalse: [ quotient \\ 5 = 0 ifTrue: [ quotient := quotient + 1 ] ].
+		ifFalse: [
+				quotient := quotient * 10 + 1.
+				place := place - 1 ].
 	^ aDecimalContext negative: sign coefficient: quotient exponent: place
 ]
 
@@ -670,7 +680,7 @@ DecimalFinite >> plus: aDecimal negative: aBoolean in: aDecimalContext [
 	aDecimal isFinite ifFalse: [ ^ aDecimal withSign: aBoolean ].
 	other := aDecimal coefficient.
 	otherExponent := aDecimal exponent.
-	(coefficient = 0 or: [ other = 0 ]) ifTrue: [ ^ self plusWithZero: aDecimal negative: aBoolean in: aDecimalContext ].
+	(coefficient == 0 or: [ other == 0 ]) ifTrue: [ ^ self plusWithZero: aDecimal negative: aBoolean in: aDecimalContext ].
 	mine := coefficient.
 	gap := exponent - otherExponent.
 	gap = 0 ifFalse: [
@@ -681,7 +691,7 @@ DecimalFinite >> plus: aDecimal negative: aBoolean in: aDecimalContext [
 	negative == aBoolean ifTrue: [
 		^ aDecimalContext negative: negative coefficient: mine + other exponent: (exponent min: otherExponent) ].
 	sum := mine - other.
-	sum = 0 ifTrue: [
+	sum == 0 ifTrue: [
 		^ aDecimalContext
 			  negative: aDecimalContext roundingRule makesZeroNegative
 			  coefficient: 0
@@ -862,17 +872,17 @@ DecimalFinite >> quantizeTo: anInteger rounding: aDecimalRounding in: aDecimalCo
 	| result |
 	(anInteger between: aDecimalContext tinyExponent and: aDecimalContext maximumExponent) ifFalse: [
 		^ aDecimalContext invalid: 'The exponent is out of the limits' ].
-	(coefficient = 0 or: [
+	(coefficient == 0 or: [
 		 self adjustedExponent <= aDecimalContext maximumExponent and: [ self adjustedExponent - anInteger < aDecimalContext precision ] ])
 		ifFalse: [ ^ aDecimalContext invalid: 'The result has too many digits' ].
 	result := self withExponent: anInteger rounding: aDecimalRounding.
 	(result adjustedExponent <= aDecimalContext maximumExponent and: [
 		 (DecimalDigits countIn: result coefficient) <= aDecimalContext precision ]) ifFalse: [
 		^ aDecimalContext invalid: 'The result has too many digits' ].
-	^ aDecimalContext
-		  result: (result asDecimalIn: aDecimalContext)
-		  inexact: (result magnitudeOrderFrom: self) ~= 0
-		  rounded: (coefficient ~= 0 and: [ anInteger > exponent ])
+	result := result asDecimalIn: aDecimalContext.
+	^ (coefficient == 0 or: [ anInteger <= exponent ])
+		  ifTrue: [ result ]
+		  ifFalse: [ aDecimalContext result: result inexact: (result magnitudeOrderFrom: self) ~= 0 rounded: true ]
 ]
 
 { #category : 'private' }
@@ -1030,7 +1040,7 @@ DecimalFinite >> withExponent: anInteger rounding: aDecimalRounding [
 
 	| drop unit kept rest |
 	drop := anInteger - exponent.
-	(drop = 0 or: [ coefficient = 0 ]) ifTrue: [ ^ self class negative: negative coefficient: coefficient exponent: anInteger ].
+	(drop = 0 or: [ coefficient == 0 ]) ifTrue: [ ^ self class negative: negative coefficient: coefficient exponent: anInteger ].
 	drop < 0 ifTrue: [
 		^ self class negative: negative coefficient: coefficient * (DecimalDigits tenTo: drop negated) exponent: anInteger ].
 	drop > (DecimalDigits countIn: coefficient)
@@ -1040,9 +1050,9 @@ DecimalFinite >> withExponent: anInteger rounding: aDecimalRounding [
 				unit := 10 ]
 		ifFalse: [
 				unit := DecimalDigits tenTo: drop.
-				kept := coefficient // unit.
+				kept := coefficient quo: unit.
 				rest := coefficient - (kept * unit) ].
-	(rest > 0 and: [
+	(rest ~~ 0 and: [
 			 aDecimalRounding
 				 isAwayFromZero: kept
 				 negative: negative
@@ -1072,10 +1082,10 @@ DecimalFinite >> withoutTrailingZerosUpTo: anInteger [
 	"Answer me without the zeros at my end, as long as my exponent is not more than anInteger. A zero is 0 then."
 
 	| zeros |
-	coefficient = 0 ifTrue: [ ^ self class negative: negative coefficient: 0 exponent: 0 ].
+	coefficient == 0 ifTrue: [ ^ self class negative: negative coefficient: 0 exponent: 0 ].
 	exponent >= anInteger ifTrue: [ ^ self ].
 	zeros := DecimalDigits trailingZerosIn: coefficient atMost: anInteger - exponent.
-	^ self class negative: negative coefficient: coefficient // (DecimalDigits tenTo: zeros) exponent: exponent + zeros
+	^ self class negative: negative coefficient: (coefficient quo: (DecimalDigits tenTo: zeros)) exponent: exponent + zeros
 ]
 
 { #category : 'private' }

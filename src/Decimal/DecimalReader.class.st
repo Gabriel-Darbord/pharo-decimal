@@ -26,11 +26,13 @@ DecimalReader class >> on: aStream [
 
 { #category : 'private' }
 DecimalReader >> integerFrom: digits [
-	"Split the digits in halves, because adding them one after the other to a large integer takes a time that grows with the square of their number."
+	"Take the digits in groups that fit in a SmallInteger, and split a long row in halves, because adding digits one after the other to a large integer takes a time that grows with the square of their number."
 
 	| half |
-	digits size > 200 ifFalse: [ ^ digits inject: 0 into: [ :sum :each | sum * 10 + each charCode - 48 ] ].
-	half := digits size // 2.
+	digits size > 18 ifFalse: [ ^ digits inject: 0 into: [ :sum :each | sum * 10 + each asciiValue - 48 ] ].
+	half := digits size > 36
+		        ifTrue: [ digits size // 2 ]
+		        ifFalse: [ 18 ].
 	^ (self integerFrom: (digits first: digits size - half)) * (DecimalDigits tenTo: half) + (self integerFrom: (digits last: half))
 ]
 

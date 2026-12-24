@@ -345,10 +345,10 @@ DecimalContext >> negative: aBoolean coefficient: anInteger digits: digits expon
 				unit := 10 ]
 		ifFalse: [
 				unit := DecimalDigits tenTo: newExponent - anotherInteger.
-				kept := anInteger // unit.
+				kept := anInteger quo: unit.
 				remainder := anInteger - (kept * unit) ].
 	signals := Rounded.
-	remainder = 0 ifFalse: [
+	remainder == 0 ifFalse: [
 			signals := signals + Inexact.
 			(aDecimalRounding
 				 isAwayFromZero: kept
@@ -357,11 +357,11 @@ DecimalContext >> negative: aBoolean coefficient: anInteger digits: digits expon
 				 of: unit) ifTrue: [
 					kept := kept + 1.
 					kept = (DecimalDigits tenTo: precision) ifTrue: [
-							kept := kept // 10.
+							kept := kept quo: 10.
 							newExponent := newExponent + 1.
 							newExponent > self topExponent ifTrue: [ ^ self overflow: aBoolean rounding: aDecimalRounding ] ] ] ].
 	subnormal ifTrue: [
-			signals := signals + (remainder = 0
+			signals := signals + (remainder == 0
 				            ifTrue: [ Subnormal ]
 				            ifFalse: [ Subnormal + Underflow ]) + (kept = 0
 				            ifTrue: [ Clamped ]
@@ -393,7 +393,7 @@ DecimalContext >> negative: aBoolean coefficient: anInteger exponent: anotherInt
 	(digits <= precision and: [
 		 adjusted <= maximumExponent and: [ adjusted >= minimumExponent and: [ clamp not or: [ anotherInteger <= self topExponent ] ] ] ])
 		ifTrue: [ ^ DecimalFinite negative: aBoolean coefficient: anInteger exponent: anotherInteger ].
-	anInteger = 0 ifTrue: [ ^ self negative: aBoolean zeroWithExponent: anotherInteger ].
+	anInteger == 0 ifTrue: [ ^ self negative: aBoolean zeroWithExponent: anotherInteger ].
 	adjusted > maximumExponent ifTrue: [ ^ self overflow: aBoolean rounding: aDecimalRounding ].
 	^ (adjusted - precision + 1 max: self tinyExponent) > anotherInteger
 		  ifTrue: [

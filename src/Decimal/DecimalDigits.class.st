@@ -23,7 +23,7 @@ DecimalDigits class >> countIn: anInteger [
 	"Zero has one digit. The number of bits gives the number of digits, or one less: 1292913986 / (2 raisedTo: 32) is just under the logarithm of 2 in base 10."
 
 	| guess |
-	anInteger < 10 ifTrue: [ ^ 1 ].
+	anInteger == 0 ifTrue: [ ^ 1 ].
 	guess := anInteger highBit * 1292913986 bitShift: -32.
 	^ anInteger < (self tenTo: guess)
 		  ifTrue: [ guess ]
@@ -74,7 +74,7 @@ DecimalDigits class >> trailingZerosIn: anInteger atMost: aLimit [
 	step := 1 bitShift: limit highBit - 1.
 	[ step > 0 ] whileTrue: [
 			count + step <= limit ifTrue: [
-					quotient := rest // (self tenTo: step).
+					quotient := rest quo: (self tenTo: step).
 					quotient * (self tenTo: step) = rest ifTrue: [
 							count := count + step.
 							rest := quotient ] ].
