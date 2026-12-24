@@ -193,6 +193,22 @@ DecimalOtherNumbersTest >> testIntegers [
 ]
 
 { #category : 'tests' }
+DecimalOtherNumbersTest >> testMaximumAndPrecision [
+	"The operation of the specification rounds. Pharo's own one, for the other numbers, does not."
+
+	| number |
+	number := '1.23456' asDecimal.
+	(DecimalContext precision: 3) during: [
+			self assert: (number max: '1.1' asDecimal) printString equals: '1.23'.
+			self assert: (number max: 1) printString equals: '1.23'.
+			self assert: (number min: 2) printString equals: '1.23'.
+			self assert: (number max: 1 / 2) identicalTo: number.
+			self assert: (number min: 2.00s2) identicalTo: number.
+			self assert: (1 max: number) identicalTo: number.
+			self assert: (2 min: number) identicalTo: number ]
+]
+
+{ #category : 'tests' }
 DecimalOtherNumbersTest >> testParity [
 
 	self assert: '7.0' asDecimal odd.
@@ -342,6 +358,27 @@ DecimalOtherNumbersTest >> testSigns [
 	self assert: '-0' asDecimal signBit equals: 1.
 	self deny: '-0' asDecimal negative.
 	self assert: Decimal negativeInfinity negative
+]
+
+{ #category : 'tests' }
+DecimalOtherNumbersTest >> testZerosWithLargeExponents [
+	"The exponent of a zero says nothing about its size. A power of ten made from it would fill the memory."
+
+	#( '0E+999999999' '-0E+999999999' '0E-999999999' '-0E-999999999' ) do: [ :text |
+			| zero |
+			zero := text asDecimal.
+			self assert: zero even.
+			self deny: zero odd.
+			self deny: zero isPowerOfTwo.
+			#( #truncated #rounded #floor #ceiling #asInteger #asFraction ) do: [ :selector |
+				self assert: (zero perform: selector) identicalTo: 0 ].
+			self assert: (zero printShowingDecimalPlaces: 2) equals: '0.00' ].
+	self assert: '0E+999999999' asDecimal asScaledDecimal printString equals: '0s0'.
+	self
+		should: [ '0E-999999999' asDecimal asScaledDecimal ]
+		raise: Error
+		whoseDescriptionIncludes: 'too many digits'
+		description: 'Too many decimals'
 ]
 
 { #category : 'tests' }

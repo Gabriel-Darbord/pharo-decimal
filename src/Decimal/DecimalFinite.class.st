@@ -105,8 +105,9 @@ DecimalFinite >> asFraction [
 
 { #category : 'converting' }
 DecimalFinite >> asScaledDecimal [
-	"Answer the ScaledDecimal equal to me, with as many digits after the point."
+	"Answer the ScaledDecimal equal to me, with as many digits after the point. It is an error when that would take more than a hundred thousand digits, also for a zero."
 
+	exponent negated > self class exactLimit ifTrue: [ ^ self tooManyDigits ].
 	^ self asScaledDecimal: (exponent negated max: 0)
 ]
 
@@ -350,6 +351,7 @@ DecimalFinite >> hash [
 DecimalFinite >> integerRounded: aSymbol [
 
 	| digits |
+	coefficient = 0 ifTrue: [ ^ 0 ].
 	self adjustedExponent > self class exactLimit ifTrue: [ ^ self tooManyDigits ].
 	digits := (self withExponent: 0 rounding: (DecimalRounding named: aSymbol)) coefficient.
 	^ negative
@@ -389,7 +391,7 @@ DecimalFinite >> isNormalIn: aDecimalContext [
 { #category : 'private' }
 DecimalFinite >> isOddIntegral [
 
-	^ exponent <= 0 and: [ (coefficient // (DecimalDigits tenTo: exponent negated)) odd ]
+	^ coefficient ~= 0 and: [ exponent <= 0 and: [ (coefficient // (DecimalDigits tenTo: exponent negated)) odd ] ]
 ]
 
 { #category : 'private' }
@@ -851,7 +853,7 @@ DecimalFinite >> printOn: aStream showingDecimalPlaces: anInteger [
 	"Print me with anInteger digits after the point, never with an exponent. As for the other numbers of Pharo, a half is rounded away from zero."
 
 	| rounded digits |
-	self adjustedExponent > self class exactLimit ifTrue: [ ^ self tooManyDigits ].
+	(coefficient ~= 0 and: [ self adjustedExponent > self class exactLimit ]) ifTrue: [ ^ self tooManyDigits ].
 	rounded := self withExponent: (anInteger max: 0) negated rounding: (DecimalRounding named: #halfUp).
 	(negative and: [ rounded isZero not ]) ifTrue: [ aStream nextPut: $- ].
 	digits := rounded coefficient printString.
