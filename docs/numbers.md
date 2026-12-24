@@ -1,6 +1,6 @@
 # With the other numbers of Pharo
 
-A decimal number is a `Number`. It works with integers, fractions and scaled decimals, on both sides of an operator.
+A decimal number is a `Number`. It works with integers, fractions and scaled decimals, on both sides of an operator. Three cases need care [when the other number is on the left](#when-the-other-number-is-on-the-left).
 
 | Other number | `+` `-` `*` `/` | `=` | `<` `<=` `>` `>=` | `hash` |
 | --- | --- | --- | --- | --- |
@@ -61,13 +61,13 @@ The messages of the specification follow the specification. The messages that ev
 | --- | --- | --- |
 | `rounded` | A half goes away from zero, and the answer is an `Integer`. | All numbers of Pharo do so. |
 | `roundedTo:` | Rounds as the context says, `#halfEven` at first. | It is the `quantize` of the specification. |
-| `//` and `\\` | Answer the exact quotient below, as an `Integer`, and its remainder, which has the sign of the divisor. | All numbers of Pharo do so. |
+| `//` and `\\` | Answer the exact quotient below, as an `Integer`, and its remainder, which has the sign of the divisor. The decimal number must be [on the left](#when-the-other-number-is-on-the-left). | All numbers of Pharo do so. |
 | `divideInteger:` and `remainder:` | Cut the quotient towards zero. The remainder has the sign of the first number. The quotient must fit the precision. | It is the specification. |
 | `0 raisedTo: 0` | An invalid operation. Pharo answers 1 for an integer. | It is the specification. |
-| `1 / 0` | `DecimalDivisionByZero`, a `ZeroDivide` with a result. | It is both. |
+| `1 asDecimal / 0` | `DecimalDivisionByZero`, a `ZeroDivide` with a result. | It is both. |
 | `sqrt` of a negative number | An invalid operation, and never a complex number. | It is the specification. |
 | `negated` and `abs` | Round to the precision of the context. `copyNegate` and `copyAbs` do not. | It is the specification. |
-| `max:` and `min:` | Answer one of the two numbers, unchanged. | All numbers of Pharo do so. |
+| `max:` and `min:` | With a decimal number or an integer as the argument, round the answer to the precision of the context. With another argument, or with another number on the left, answer one of the two numbers, unchanged. | The first is the specification, the second is Pharo. |
 | `sin`, `cos` and the other functions of trigonometry | Answer a `Float`. | The specification does not have them. |
 
 ```smalltalk
@@ -78,15 +78,36 @@ The messages of the specification follow the specification. The messages that ev
 0 asDecimal raisedTo: 0.   "raises DecimalInvalidOperation"
 ```
 
-## Two traps
+## When the other number is on the left
 
-The library only adds methods to the classes of Pharo, and changes none. So an integer or a fraction on the left side decides by itself in two cases:
+The library only adds methods to the classes of Pharo, and changes none. So an integer, a fraction or a scaled decimal on the left side decides by itself in three cases.
 
-- `2 raisedTo: '0.5' asDecimal` raises an error, because an integer computes this power with floats. Write `2 asDecimal raisedTo: '0.5' asDecimal`.
-- `anInteger // aDecimal` divides first and rounds the quotient to the precision of the context. When the quotient has more digits than the precision, the answer is not exact. Write `anInteger asDecimal // aDecimal`, which loses no digit.
+**A power.** `2 raisedTo: '0.5' asDecimal` raises an error, because an integer computes this power with floats. Convert the integer first:
 
 ```smalltalk
 2 asDecimal raisedTo: '0.5' asDecimal.   "1.414213562373095048801688724209698"
+```
+
+**A quotient with more digits than the precision.** `//`, `\\`, `quo:` and `rem:` compute in several steps, and a step can round to the precision of the context. Then the answer is wrong, and no error tells it. The remainder can even be larger than the divisor. With an integer on the left, only `quo:` is always exact.
+
+```smalltalk
+(10 raisedTo: 40) \\ 3 asDecimal.   "0"
+((10 raisedTo: 40) + (1/2)) \\ 3 asDecimal.   "1000000.5"
+```
+
+The right remainders are 1 and 1.5. Convert the integer to a decimal number. For a fraction or a scaled decimal, convert the decimal number to a fraction instead, because `asDecimal` can round a fraction:
+
+```smalltalk
+(10 raisedTo: 40) asDecimal \\ 3 asDecimal.   "1"
+((10 raisedTo: 40) + (1/2)) \\ 3 asDecimal asFraction.   "(3/2)"
+```
+
+**A division by zero.** An integer, or a scaled decimal whose value is an integer, looks for a zero before it asks the decimal number. It raises the `ZeroDivide` of Pharo. The context does not decide about this error and does not remember a signal, and `resume` gives nil instead of an infinity. Convert the number on the left:
+
+```smalltalk
+1 / 0 asDecimal.   "raises ZeroDivide"
+(DecimalContext extendedDefault: 9) during: [ 1 / 0 asDecimal ].   "raises ZeroDivide"
+(DecimalContext extendedDefault: 9) during: [ 1 asDecimal / 0 asDecimal ].   "Infinity"
 ```
 
 ## To convert
@@ -105,4 +126,4 @@ The library only adds methods to the classes of Pharo, and changes none. So an i
 
 Each `asDecimal` has a form `asDecimalIn:` that takes a context.
 
-A message that answers an integer or a fraction with more than 100,000 digits raises an error instead: `'1E+999999999' asDecimal truncated` would fill the memory.
+A message that answers an integer, a fraction or a scaled decimal with more than 100,000 digits raises an error instead: `'1E+999999999' asDecimal truncated` would fill the memory. For `asScaledDecimal`, the decimals of a zero count too.

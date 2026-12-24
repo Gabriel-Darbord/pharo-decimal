@@ -60,9 +60,11 @@ An operation can give eight signals. A new context raises an error for the first
 
 `resume` goes on with the result of the table. `resume:` goes on with another number.
 
+The context decides only when the decimal number is asked. An integer on the left, as in `1 / 0 asDecimal`, [raises the `ZeroDivide` of Pharo](numbers.md#when-the-other-number-is-on-the-left) in every context.
+
 ## Ready-made contexts
 
 - `DecimalContext new`: 34 digits.
 - `DecimalContext basicDefault`: 9 digits, `#halfUp`, and errors for most signals, as the specification describes it.
-- `DecimalContext extendedDefault: 9`: no error at all, as IEEE 754 asks.
+- `DecimalContext extendedDefault: 9`: no error for any signal, as IEEE 754 asks.
 - `DecimalContext decimal32`, `decimal64`, `decimal128`: those of [the formats of IEEE 754](formats.md).

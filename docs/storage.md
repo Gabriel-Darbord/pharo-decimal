@@ -36,7 +36,14 @@ Read the column as a text, then send `asDecimal`. With NeoCSV, for example, `add
 
 ## JSON
 
-JSON writes a number in decimal digits, but most readers make a `Float` of it. STON does so too: it writes all the digits of a decimal number, and reads them as a `Float`. Write the number as a text when both sides can agree on it:
+JSON writes a number in decimal digits, but most readers make a `Float` of it. STON does so already when it writes: it writes the nearest `Float` of a decimal number, so digits are lost, and so are zeros at the end.
+
+```smalltalk
+STON toString: '0.1234567890123456789' asDecimal.   "'0.12345678901234568'"
+STON toString: '19.990' asDecimal.   "'19.99'"
+```
+
+So give STON the text of the number, and not the number. For other writers of JSON, do the same when both sides can agree on it:
 
 ```smalltalk
 | text |
