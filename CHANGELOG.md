@@ -19,3 +19,8 @@
   arithmetic with them is refused. Equal numbers have the same hash.
 - `floor`, `rounded`, `//`, `roundTo:`, `sqrt` and the other messages that numbers
   understand in Pharo.
+- A pane in the Inspector shows the digits, the exponent and the exact value.
+- Pages in `docs/` about money, the context, the other numbers of Pharo, texts and
+  databases, the formats of IEEE 754, speed, and which number to use.
+- Numbers of up to 34 digits are computed three to five times as fast as scaled
+  decimals with as many digits.
