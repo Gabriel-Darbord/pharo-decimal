@@ -92,6 +92,38 @@ DecimalOtherNumbersTest >> testCollectionsAndIntervals [
 ]
 
 { #category : 'tests' }
+DecimalOtherNumbersTest >> testDivisionByZeroWithAnotherNumberOnTheLeft [
+	"A SmallInteger looks for the zero itself and never asks the context. The other numbers ask the decimal number, at least for a division."
+
+	| zero large |
+	zero := 0 asDecimal.
+	large := 2 raisedTo: 70.
+	(DecimalContext extendedDefault: 9) during: [ :context |
+			#( #/ #'//' #'\\' #quo: #rem: ) do: [ :selector | self should: [ 1 perform: selector with: zero ] raise: ZeroDivide ].
+			self assertEmpty: context signals.
+			{
+				large.
+				(1 / 2).
+				1.5s2.
+				(large asScaledDecimal: 2) } do: [ :number | self assert: number / zero equals: Decimal infinity ].
+			self assert: large negated / zero equals: Decimal negativeInfinity.
+			self assert: (large quo: zero) equals: Decimal infinity.
+			self assert: (large rem: zero) isNaN.
+			{
+				1.
+				large.
+				(1 / 2).
+				1.5s2 } do: [ :number |
+					self assert: number asDecimal / zero equals: Decimal infinity.
+					self assert: number asDecimal // zero equals: Decimal infinity.
+					self assert: (number asDecimal quo: zero) equals: Decimal infinity.
+					self assert: (number asDecimal \\ zero) isNaN.
+					self assert: (number asDecimal rem: zero) isNaN ] ].
+	self should: [ large / zero ] raise: DecimalDivisionByZero.
+	self should: [ 1 / 2 / zero ] raise: DecimalDivisionByZero
+]
+
+{ #category : 'tests' }
 DecimalOtherNumbersTest >> testFloats [
 
 	self deny: '0.1' asDecimal equals: 0.1.

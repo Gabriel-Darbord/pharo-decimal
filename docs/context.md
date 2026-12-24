@@ -60,7 +60,7 @@ An operation can give eight signals. A new context raises an error for the first
 
 `resume` goes on with the result of the table. `resume:` goes on with another number.
 
-The context decides only when the decimal number is asked. An integer on the left, as in `1 / 0 asDecimal`, [raises the `ZeroDivide` of Pharo](numbers.md#when-the-other-number-is-on-the-left) in every context.
+The context decides only when the decimal number is asked. With another number on the left, Pharo can raise its own `ZeroDivide` before that, as for `1 / 0 asDecimal`. [The page about the other numbers](numbers.md#when-the-other-number-is-on-the-left) says when. `1 asDecimal / 0` always asks the context.
 
 ## Ready-made contexts
 

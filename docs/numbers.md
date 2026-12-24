@@ -102,11 +102,22 @@ The right remainders are 1 and 1.5. Convert the integer to a decimal number. For
 ((10 raisedTo: 40) + (1/2)) \\ 3 asDecimal asFraction.   "(3/2)"
 ```
 
-**A division by zero.** An integer, or a scaled decimal whose value is an integer, looks for a zero before it asks the decimal number. It raises the `ZeroDivide` of Pharo. The context does not decide about this error and does not remember a signal, and `resume` gives nil instead of an infinity. Convert the number on the left:
+**A division by zero.** Some numbers look for a zero before they ask the decimal number. Then they raise the `ZeroDivide` of Pharo. The context does not decide about this error and does not remember a signal, and there is no infinity to go on with after `resume`. It depends on the number and on the message:
+
+| On the left | `/` | `quo:` `rem:` | `//` `\\` |
+| --- | --- | --- | --- |
+| a `SmallInteger`, or a scaled decimal with such a value | `ZeroDivide` of Pharo | `ZeroDivide` of Pharo | `ZeroDivide` of Pharo |
+| a larger integer | the context decides | the context decides | `ZeroDivide` of Pharo |
+| a fraction, or another scaled decimal | the context decides | always an error | always an error |
+
+In the last row, the context decides about the division. But when it raises no error, the quotient is an infinity, and to make an integer of it is an error.
+
+Convert the number on the left, and the context decides in all these cases:
 
 ```smalltalk
 1 / 0 asDecimal.   "raises ZeroDivide"
 (DecimalContext extendedDefault: 9) during: [ 1 / 0 asDecimal ].   "raises ZeroDivide"
+(DecimalContext extendedDefault: 9) during: [ (2 raisedTo: 100) / 0 asDecimal ].   "Infinity"
 (DecimalContext extendedDefault: 9) during: [ 1 asDecimal / 0 asDecimal ].   "Infinity"
 ```
 
