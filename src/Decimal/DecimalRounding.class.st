@@ -58,6 +58,13 @@ DecimalRounding >> isAwayFromZero: anInteger negative: aBoolean discarding: aRem
 	^ self subclassResponsibility
 ]
 
+{ #category : 'rounding' }
+DecimalRounding >> makesZeroNegative [
+	"Tell whether a sum that is zero, of a positive and a negative number, is minus zero."
+
+	^ false
+]
+
 { #category : 'accessing' }
 DecimalRounding >> mode [
 

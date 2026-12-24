@@ -70,6 +70,27 @@ DecimalContext class >> current: aDecimalContext [
 	DecimalContextVariable value: aDecimalContext copy clearSignals
 ]
 
+{ #category : 'formats' }
+DecimalContext class >> decimal128 [
+	"Answer the context whose results fit in the format of 128 bits: 34 digits."
+
+	^ self precision: 34 maximumExponent: 6144
+]
+
+{ #category : 'formats' }
+DecimalContext class >> decimal32 [
+	"Answer the context whose results fit in the format of 32 bits: 7 digits."
+
+	^ self precision: 7 maximumExponent: 96
+]
+
+{ #category : 'formats' }
+DecimalContext class >> decimal64 [
+	"Answer the context whose results fit in the format of 64 bits: 16 digits."
+
+	^ self precision: 16 maximumExponent: 384
+]
+
 { #category : 'accessing' }
 DecimalContext class >> default [
 	"Answer a copy of the context that a process begins with."
@@ -128,6 +149,17 @@ DecimalContext class >> precision: anInteger [
 
 	^ self new
 		  precision: anInteger;
+		  yourself
+]
+
+{ #category : 'private' }
+DecimalContext class >> precision: anInteger maximumExponent: anotherInteger [
+	"Answer the context of a format of IEEE 754, which raises no error."
+
+	^ (self extendedDefault: anInteger)
+		  maximumExponent: anotherInteger;
+		  minimumExponent: 1 - anotherInteger;
+		  clamp: true;
 		  yourself
 ]
 
@@ -226,6 +258,12 @@ DecimalContext >> invalid: aString [
 	"Answer the NaN of an operation that has no result. aString says why."
 
 	^ self signal: InvalidOperation text: aString result: (DecimalNaN negative: false signaling: false payload: 0)
+]
+
+{ #category : 'signaling' }
+DecimalContext >> invalidForNaN: aDecimalNaN [
+
+	^ self signal: InvalidOperation text: 'An operand is a NaN' result: (self quietNaN: aDecimalNaN)
 ]
 
 { #category : 'results' }
@@ -428,17 +466,43 @@ DecimalContext >> printOn: aStream [
 		print: rounding mode
 ]
 
+{ #category : 'private' }
+DecimalContext >> quietNaN: aDecimalNaN [
+	"Keep the sign, and as many of the last digits of the payload as have a place."
+
+	| payload |
+	payload := aDecimalNaN payload.
+	(self holdsPayload: payload) ifFalse: [ payload := payload \\ (DecimalDigits tenTo: self payloadDigits) ].
+	^ DecimalNaN negative: aDecimalNaN isSigned signaling: false payload: payload
+]
+
+{ #category : 'signaling' }
+DecimalContext >> record: aSymbol [
+	"Remember the signal as if an operation had given it, and raise nothing."
+
+	signaled := signaled bitOr: (self class maskOf: aSymbol)
+]
+
+{ #category : 'results' }
+DecimalContext >> result: aDecimal inexact: isInexact rounded: isRounded [
+	"Answer aDecimal, after I remember or raise that digits were discarded to make it."
+
+	isRounded ifFalse: [ ^ aDecimal ].
+	^ self
+		  signal: (isInexact
+				   ifTrue: [ Inexact + Rounded ]
+				   ifFalse: [ Rounded ])
+		  text: 'The result was rounded'
+		  result: aDecimal
+]
+
 { #category : 'results' }
 DecimalContext >> resultForNaN: aDecimalNaN [
 	"Answer the quiet NaN that an operation gives when aDecimalNaN is its operand. A signaling NaN makes the operation invalid."
 
-	| payload quiet |
-	payload := aDecimalNaN payload.
-	(self holdsPayload: payload) ifFalse: [ payload := payload \\ (DecimalDigits tenTo: self payloadDigits) ].
-	quiet := DecimalNaN negative: aDecimalNaN isSigned signaling: false payload: payload.
 	^ aDecimalNaN isSignalingNaN
-		  ifTrue: [ self signal: InvalidOperation text: 'An operand is a signaling NaN' result: quiet ]
-		  ifFalse: [ quiet ]
+		  ifTrue: [ self invalidForNaN: aDecimalNaN ]
+		  ifFalse: [ self quietNaN: aDecimalNaN ]
 ]
 
 { #category : 'accessing' }
@@ -452,6 +516,12 @@ DecimalContext >> rounding [
 DecimalContext >> rounding: aSymbol [
 
 	rounding := DecimalRounding named: aSymbol
+]
+
+{ #category : 'private' }
+DecimalContext >> roundingRule [
+
+	^ rounding
 ]
 
 { #category : 'signaling' }
@@ -468,6 +538,20 @@ DecimalContext >> signal: aMask text: aString result: aDecimal [
 		  signal: aString
 ]
 
+{ #category : 'results' }
+DecimalContext >> signalNeighbour: aDecimal [
+	"Answer aDecimal, the result of next-toward, with the signals that it gives when it is infinite or subnormal."
+
+	aDecimal isInfinite ifTrue: [ ^ self signal: Overflow + Inexact + Rounded text: 'The next number is infinite' result: aDecimal ].
+	aDecimal adjustedExponent < minimumExponent ifFalse: [ ^ aDecimal ].
+	^ self
+		  signal: Underflow + Subnormal + Inexact + Rounded + (aDecimal isZero
+				   ifTrue: [ Clamped ]
+				   ifFalse: [ 0 ])
+		  text: 'The next number is subnormal'
+		  result: aDecimal
+]
+
 { #category : 'signals' }
 DecimalContext >> signals [
 	"Answer the names of the signals given since I was made or told to clearSignals."
@@ -475,11 +559,32 @@ DecimalContext >> signals [
 	^ self namesIn: signaled
 ]
 
+{ #category : 'private' }
+DecimalContext >> silentCopyRounding: aSymbol [
+	"Answer a copy of me that raises no error, for the steps of an operation."
+
+	^ self copy
+		  traps: #(  );
+		  clearSignals;
+		  rounding: aSymbol;
+		  yourself
+]
+
 { #category : 'accessing' }
 DecimalContext >> tinyExponent [
 	"Answer the smallest exponent that the last digit of a result has. The specification calls it Etiny."
 
 	^ minimumExponent - precision + 1
+]
+
+{ #category : 'results' }
+DecimalContext >> tinyZero: aBoolean [
+	"Answer the zero with the smallest exponent, which a division by an infinity gives."
+
+	^ self
+		  signal: Clamped
+		  text: 'Division by infinity'
+		  result: (DecimalFinite negative: aBoolean coefficient: 0 exponent: self tinyExponent)
 ]
 
 { #category : 'accessing' }

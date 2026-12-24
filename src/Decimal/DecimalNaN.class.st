@@ -40,6 +40,12 @@ DecimalNaN >> hash [
 	^ payload hash bitXor: signaling hash
 ]
 
+{ #category : 'private' }
+DecimalNaN >> in: aDecimalContext do: aBlock [
+
+	^ aDecimalContext resultForNaN: self
+]
+
 { #category : 'testing' }
 DecimalNaN >> isNaN [
 
@@ -59,12 +65,26 @@ DecimalNaN >> isSignalingNaN [
 ]
 
 { #category : 'private' }
+DecimalNaN >> magnitudeTotalOrderFrom: aDecimalNaN [
+
+	^ payload - aDecimalNaN payload
+]
+
+{ #category : 'private' }
 DecimalNaN >> nanWith: aDecimal [
 	"A signaling NaN goes before a quiet one, and else the first operand goes before the second."
 
 	^ (signaling not and: [ aDecimal isSignalingNaN ])
 		  ifTrue: [ aDecimal ]
 		  ifFalse: [ self ]
+]
+
+{ #category : 'testing' }
+DecimalNaN >> numberClassIn: aDecimalContext [
+
+	^ signaling
+		  ifTrue: [ 'sNaN' ]
+		  ifFalse: [ 'NaN' ]
 ]
 
 { #category : 'accessing' }
@@ -84,10 +104,30 @@ DecimalNaN >> printOn: aStream engineering: aBoolean [
 	payload = 0 ifFalse: [ aStream print: payload ]
 ]
 
+{ #category : 'private' }
+DecimalNaN >> quantumKey [
+
+	^ #nan
+]
+
+{ #category : 'private' }
+DecimalNaN >> rankInTotalOrder [
+
+	^ signaling
+		  ifTrue: [ 1 ]
+		  ifFalse: [ 2 ]
+]
+
 { #category : 'initialization' }
 DecimalNaN >> setNegative: aBoolean signaling: anotherBoolean payload: anInteger [
 
 	negative := aBoolean.
 	signaling := anotherBoolean.
 	payload := anInteger
+]
+
+{ #category : 'private' }
+DecimalNaN >> withSign: aBoolean [
+
+	^ self class negative: aBoolean signaling: signaling payload: payload
 ]

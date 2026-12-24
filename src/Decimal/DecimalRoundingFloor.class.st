@@ -25,6 +25,12 @@ DecimalRoundingFloor >> isAwayFromZero: anInteger negative: aBoolean discarding:
 ]
 
 { #category : 'rounding' }
+DecimalRoundingFloor >> makesZeroNegative [
+
+	^ true
+]
+
+{ #category : 'rounding' }
 DecimalRoundingFloor >> overflowsToInfinity: aBoolean [
 
 	^ aBoolean

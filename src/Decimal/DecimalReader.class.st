@@ -81,13 +81,16 @@ DecimalReader >> nextExponent [
 { #category : 'private' }
 DecimalReader >> nextFinite: aBoolean [
 
-	| digits whole fraction |
+	| start digits whole fraction |
+	start := stream position.
 	digits := WriteStream on: (String new: 40).
 	whole := self nextDigitsOn: digits.
 	fraction := (stream peekFor: $.)
 		            ifTrue: [ self nextDigitsOn: digits ]
 		            ifFalse: [ 0 ].
-	whole + fraction = 0 ifTrue: [ ^ nil ].
+	whole + fraction = 0 ifTrue: [
+			stream position: start.
+			^ nil ].
 	^ DecimalFinite negative: aBoolean coefficient: (self integerFrom: digits contents) exponent: self nextExponent - fraction
 ]
 

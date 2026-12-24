@@ -4,8 +4,9 @@ I test the context: its limits, its signals, and that each process has its own.
 Class {
 	#name : 'DecimalContextTest',
 	#superclass : 'TestCase',
-	#category : 'Decimal-Tests',
-	#package : 'Decimal-Tests'
+	#category : 'Decimal-Tests-Numbers',
+	#package : 'Decimal-Tests',
+	#tag : 'Numbers'
 }
 
 { #category : 'tests' }

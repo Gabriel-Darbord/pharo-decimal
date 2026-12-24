@@ -4,8 +4,9 @@ I test how decimal numbers are read from a text and written to one, and what the
 Class {
 	#name : 'DecimalTextTest',
 	#superclass : 'TestCase',
-	#category : 'Decimal-Tests',
-	#package : 'Decimal-Tests'
+	#category : 'Decimal-Tests-Numbers',
+	#package : 'Decimal-Tests',
+	#tag : 'Numbers'
 }
 
 { #category : 'tests' }

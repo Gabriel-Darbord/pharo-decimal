@@ -4,8 +4,9 @@ I test the comparison of decimal numbers with one another, and their hash.
 Class {
 	#name : 'DecimalComparisonTest',
 	#superclass : 'TestCase',
-	#category : 'Decimal-Tests',
-	#package : 'Decimal-Tests'
+	#category : 'Decimal-Tests-Numbers',
+	#package : 'Decimal-Tests',
+	#tag : 'Numbers'
 }
 
 { #category : 'tests' }
