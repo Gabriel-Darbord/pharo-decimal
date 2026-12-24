@@ -1,0 +1,5 @@
+# The binary encoding of IEEE 754, for random_formats.py: Python 3.14 on Linux
+# and Windows, 64 bits.
+pymongo==4.15.5 \
+    --hash=sha256:21d17bb2934b0640863361c08dd06991f128a97f9bee19425a499227be9ae6b4 \
+    --hash=sha256:73fa8a7eee44fd95ba7d5cf537340ff3ff34efeb1f7d6790532d0a6ed4dee575
