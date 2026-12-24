@@ -131,3 +131,9 @@ DecimalNaN >> withSign: aBoolean [
 
 	^ self class negative: aBoolean signaling: signaling payload: payload
 ]
+
+{ #category : 'private' }
+DecimalNaN >> wordIn: aDecimalFormat [
+
+	^ aDecimalFormat nanWordNegative: negative signaling: signaling payload: payload
+]

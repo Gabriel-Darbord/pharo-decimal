@@ -12,3 +12,5 @@
   operations, shift and rotate, and the next number up or down.
 - Square root, exponential, natural and decimal logarithm, and power. Their results
   are right to the last digit, for any precision.
+- The formats of IEEE 754 with 32, 64 and 128 bits, to bytes and back, with
+  packed decimal digits or with a binary integer, and in both orders of bytes.

@@ -416,6 +416,16 @@ Decimal >> exponentialIn: aDecimalContext [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'private' }
+Decimal >> fitting: aFormatContext in: aDecimalContext [
+	"Answer me rounded to a format, as aDecimalContext rounds. aDecimalContext gets the signals."
+
+	| silent result |
+	silent := aFormatContext silentCopyRounding: aDecimalContext rounding.
+	result := self asDecimalIn: silent.
+	^ aDecimalContext signal: silent signalBits text: 'The number does not fit in the format' result: result
+]
+
 { #category : 'arithmetic' }
 Decimal >> fusedMultiply: aNumber add: anotherNumber [
 
@@ -1318,6 +1328,12 @@ Decimal >> withSign: aBoolean [
 
 { #category : 'private' }
 Decimal >> withoutTrailingZerosIn: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+Decimal >> wordIn: aDecimalFormat [
 
 	^ self subclassResponsibility
 ]

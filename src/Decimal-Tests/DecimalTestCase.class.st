@@ -79,6 +79,7 @@ DecimalTestCase >> contextNamed: aString [
 DecimalTestCase >> expectedText [
 	"The same number can be written in several ways, so all but the texts that are the result are read and written again."
 
+	(expected beginsWith: '#') ifTrue: [ ^ expected asLowercase ].
 	^ (#( 'tosci' 'toeng' 'class' ) includes: operation)
 		  ifTrue: [ expected ]
 		  ifFalse: [ (self numberFrom: expected) printString ]
@@ -104,6 +105,13 @@ DecimalTestCase >> failure [
 					  (' ' join: signals sorted) } ]
 ]
 
+{ #category : 'private' }
+DecimalTestCase >> formatOf: aString [
+	"Answer the format of some bytes that are written after a #."
+
+	^ DecimalFormat packed: aString size - 1 * 4
+]
+
 { #category : 'testing' }
 DecimalTestCase >> hasNullOperand [
 	"The operand # stands for a null reference, which a caller in C or Java can give."
@@ -118,22 +126,10 @@ DecimalTestCase >> identifier [
 ]
 
 { #category : 'private' }
-DecimalTestCase >> inFormatOfExpected: aDecimal [
-	"When the expected result is in a format of IEEE 754, the result is rounded to it, and that can give more signals."
-
-	| format rounded |
-	(expected first ~= $# and: [ expected includes: $# ]) ifFalse: [ ^ aDecimal ].
-	format := self contextNamed: (expected copyUpTo: $#).
-	rounded := aDecimal asDecimalIn: format.
-	format signals do: [ :each | context record: each ].
-	^ rounded
-]
-
-{ #category : 'private' }
 DecimalTestCase >> numberFrom: aString [
 
 	aString isEmpty ifTrue: [ ^ aString asDecimal ].
-	aString first = $# ifTrue: [ ^ self error: 'No formats yet' ].
+	aString first = $# ifTrue: [ ^ (self formatOf: aString) decode: (ByteArray readHexFrom: aString allButFirst) ].
 	(aString includes: $#) ifFalse: [ ^ aString asDecimal ].
 	^ (aString copyAfter: $#) asDecimalIn: (self contextNamed: (aString copyUpTo: $#))
 ]
@@ -166,7 +162,7 @@ DecimalTestCase >> result [
 	operation = 'toeng' ifTrue: [ ^ (operands first asDecimalIn: context) engineeringString ].
 	numbers := operands collect: [ :each | self numberFrom: each ].
 	operation = 'class' ifTrue: [ ^ numbers first numberClassIn: context ].
-	^ (self inFormatOfExpected: (self resultFor: numbers)) printString
+	^ self textInFormatOfExpected: (self resultFor: numbers)
 ]
 
 { #category : 'private' }
@@ -203,4 +199,14 @@ DecimalTestCase >> setIdentifier: aString operation: aName operands: aCollection
 	expected := aText.
 	signals := aSet.
 	context := aDecimalContext
+]
+
+{ #category : 'private' }
+DecimalTestCase >> textInFormatOfExpected: aDecimal [
+	"When the expected result is in a format of IEEE 754, the result is rounded to it, and that can give more signals. Sixteen digits after a # are the bytes of a format, and 64# before a number is only the name of it."
+
+	expected isEmpty ifTrue: [ ^ aDecimal printString ].
+	expected first = $# ifTrue: [ ^ '#' , ((self formatOf: expected) encode: aDecimal in: context) hex ].
+	(expected includes: $#) ifFalse: [ ^ aDecimal printString ].
+	^ (aDecimal fitting: (self contextNamed: (expected copyUpTo: $#)) in: context) printString
 ]

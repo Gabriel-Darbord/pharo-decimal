@@ -932,3 +932,9 @@ DecimalFinite >> withoutTrailingZerosUpTo: anInteger [
 	zeros := DecimalDigits trailingZerosIn: coefficient atMost: anInteger - exponent.
 	^ self class negative: negative coefficient: coefficient // (DecimalDigits tenTo: zeros) exponent: exponent + zeros
 ]
+
+{ #category : 'private' }
+DecimalFinite >> wordIn: aDecimalFormat [
+
+	^ aDecimalFormat wordNegative: negative coefficient: coefficient exponent: exponent
+]

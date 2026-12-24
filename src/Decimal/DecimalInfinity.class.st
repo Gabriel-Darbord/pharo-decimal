@@ -230,3 +230,9 @@ DecimalInfinity >> withoutTrailingZerosUpTo: anInteger [
 
 	^ self
 ]
+
+{ #category : 'private' }
+DecimalInfinity >> wordIn: aDecimalFormat [
+
+	^ aDecimalFormat infinityWordNegative: negative
+]
