@@ -10,3 +10,5 @@
 - The operations of the General Decimal Arithmetic specification: arithmetic,
   fused multiply-add, remainders, comparison and total order, quantize, logical
   operations, shift and rotate, and the next number up or down.
+- Square root, exponential, natural and decimal logarithm, and power. Their results
+  are right to the last digit, for any precision.

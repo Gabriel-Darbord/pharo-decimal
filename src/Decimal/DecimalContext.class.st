@@ -240,6 +240,20 @@ DecimalContext >> ignore: aSymbol [
 	traps := traps bitClear: (self class maskOf: aSymbol)
 ]
 
+{ #category : 'results' }
+DecimalContext >> inexactNegative: aBoolean coefficient: anInteger exponent: anotherInteger [
+	"Answer the result of an operation that is always called inexact, even when no digit is lost. It gets one digit more than the precision, so that it is rounded."
+
+	| silent digits zeros result signals |
+	silent := self silentCopyRounding: self rounding.
+	digits := DecimalDigits countIn: anInteger.
+	zeros := precision + 1 - digits max: 0.
+	result := silent negative: aBoolean coefficient: anInteger * (DecimalDigits tenTo: zeros) exponent: anotherInteger - zeros.
+	signals := silent signalBits bitOr: Inexact + Rounded.
+	(signals anyMask: Subnormal) ifTrue: [ signals := signals bitOr: Underflow ].
+	^ self signal: signals text: 'A power that is not an integer is inexact' result: result
+]
+
 { #category : 'initialization' }
 DecimalContext >> initialize [
 
@@ -264,6 +278,15 @@ DecimalContext >> invalid: aString [
 DecimalContext >> invalidForNaN: aDecimalNaN [
 
 	^ self signal: InvalidOperation text: 'An operand is a NaN' result: (self quietNaN: aDecimalNaN)
+]
+
+{ #category : 'private' }
+DecimalContext >> isUndecided: anInteger [
+	"Tell whether a small error in anInteger could change how it is rounded. This is so when it ends in zeros, or in a five and zeros, after the precision."
+
+	| excess |
+	excess := (DecimalDigits countIn: anInteger) - precision - 1.
+	^ excess < 0 or: [ anInteger \\ (5 * (DecimalDigits tenTo: excess)) = 0 ]
 ]
 
 { #category : 'results' }
@@ -505,6 +528,22 @@ DecimalContext >> resultForNaN: aDecimalNaN [
 		  ifFalse: [ self quietNaN: aDecimalNaN ]
 ]
 
+{ #category : 'results' }
+DecimalContext >> resultOf: aBlock rounding: aDecimalRounding [
+	"Answer the rounded result of a function that can only be approximated. aBlock takes how many digits to compute beyond the precision, and answers a number whose last digit is wrong by less than one. When the digits beyond the precision are too near to a place where the rounding changes, more of them are asked for."
+
+	| extra approximation |
+	extra := 3.
+	[
+		approximation := aBlock value: extra.
+		self isUndecided: approximation coefficient ] whileTrue: [ extra := extra * 2 ].
+	^ self
+		  negative: approximation isSigned
+		  coefficient: approximation coefficient
+		  exponent: approximation exponent
+		  rounding: aDecimalRounding
+]
+
 { #category : 'accessing' }
 DecimalContext >> rounding [
 	"Answer the symbol of the rounding, one of DecimalRounding modes."
@@ -536,6 +575,12 @@ DecimalContext >> signal: aMask text: aString result: aDecimal [
 	^ (SignalClasses at: trapped highBit) new
 		  context: self result: aDecimal;
 		  signal: aString
+]
+
+{ #category : 'private' }
+DecimalContext >> signalBits [
+
+	^ signaled
 ]
 
 { #category : 'results' }

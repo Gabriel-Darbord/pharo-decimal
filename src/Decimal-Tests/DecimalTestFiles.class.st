@@ -50,9 +50,10 @@ DecimalTestFiles class >> checksum [
 DecimalTestFiles class >> directory [
 	"Answer where the test data is kept."
 
-	^ (Smalltalk os environment at: 'DECIMAL_TEST_DATA' ifAbsent: [ nil ])
-		  ifNil: [ FileSystem workingDirectory / 'decimal-test-data' ]
-		  ifNotNil: [ :path | path asFileReference ]
+	^ OSEnvironment current
+		  at: 'DECIMAL_TEST_DATA'
+		  ifPresent: [ :path | path asFileReference ]
+		  ifAbsent: [ FileSystem workingDirectory / 'decimal-test-data' ]
 ]
 
 { #category : 'private' }

@@ -39,10 +39,57 @@ DecimalFinite >> adjustedExponent [
 	^ exponent + (DecimalDigits countIn: coefficient) - 1
 ]
 
+{ #category : 'private' }
+DecimalFinite >> approximatePower: aDecimal negative: aBoolean in: aDecimalContext [
+	"Answer e to the power of my logarithm times aDecimal."
+
+	| precision largest |
+	precision := aDecimalContext precision.
+	"No digit of the exponent of e is above this place."
+	largest := (DecimalDigits countIn: self adjustedExponent abs + 1) + 1 + aDecimal adjustedExponent.
+	largest < (-1 - precision) ifTrue: [
+			^ self
+				  besideOneIn: aDecimalContext
+				  rounding: aDecimalContext roundingRule
+				  negative: aBoolean
+				  below: self adjustedExponent >= 0 = aDecimal isSigned ].
+	^ aDecimalContext
+		  resultOf: [ :extra |
+				  | digits bits product |
+				  digits := precision + extra.
+				  bits := DecimalApproximation bitsForDigits: digits + (largest max: 0) + (aDecimal adjustedExponent max: 0).
+				  product := (self logarithmBits: bits) * aDecimal coefficient.
+				  product := aDecimal exponent >= 0
+					             ifTrue: [ product * (DecimalDigits tenTo: aDecimal exponent) ]
+					             ifFalse: [ product // (DecimalDigits tenTo: aDecimal exponent negated) ].
+				  aDecimal isSigned ifTrue: [ product := product negated ].
+				  DecimalApproximation
+					  exponentialOf: product
+					  bits: bits
+					  digits: digits
+					  into: [ :number :power | self class negative: aBoolean coefficient: number exponent: power ] ]
+		  rounding: aDecimalContext roundingRule
+]
+
 { #category : 'converting' }
 DecimalFinite >> asDecimalIn: aDecimalContext [
 
 	^ aDecimalContext negative: negative coefficient: coefficient exponent: exponent
+]
+
+{ #category : 'private' }
+DecimalFinite >> besideOneIn: aDecimalContext rounding: aDecimalRounding negative: aBoolean below: isBelow [
+	"Answer the rounded result of a function whose value is so near to one that only its side counts."
+
+	| one |
+	one := DecimalDigits tenTo: aDecimalContext precision + 1.
+	^ aDecimalContext
+		  negative: aBoolean
+		  coefficient: (isBelow
+				   ifTrue: [ one - 1 ]
+				   ifFalse: [ one + 1 ])
+		  exponent: -1 - aDecimalContext precision
+		  rounding: aDecimalRounding
 ]
 
 { #category : 'accessing' }
@@ -50,6 +97,24 @@ DecimalFinite >> coefficient [
 	"Answer my digits as an integer: 120 for 1.20."
 
 	^ coefficient
+]
+
+{ #category : 'private' }
+DecimalFinite >> decimalLogarithmIn: aDecimalContext [
+
+	| digits place |
+	digits := DecimalDigits countIn: coefficient.
+	coefficient = (DecimalDigits tenTo: digits - 1) ifTrue: [
+			place := self adjustedExponent.
+			^ aDecimalContext
+				  negative: place < 0
+				  coefficient: place abs
+				  exponent: 0
+				  rounding: self halfEven ].
+	^ self
+		  logarithmIn: aDecimalContext
+		  place: self logarithmPlace - 1
+		  scaling: [ :logarithm :bits | (logarithm bitShift: bits) // (DecimalApproximation logarithmOfTen: bits) ]
 ]
 
 { #category : 'private' }
@@ -81,6 +146,51 @@ DecimalFinite >> engineeringPoint: anInteger [
 ]
 
 { #category : 'private' }
+DecimalFinite >> exactPower: aDecimal digits: anInteger [
+	"Answer the power without a sign when it is exact and has at most anInteger digits, else nil. I am a product of twos, fives and a rest, and each of the three is raised on its own. The power is n / d, reduced: the root must be exact for each, and only twos and fives can go below the point."
+
+	| zeros place n d rest twos fives low coefficientOfResult digits |
+	zeros := DecimalDigits trailingZerosIn: aDecimal coefficient atMost: aDecimal coefficient highBit.
+	place := aDecimal exponent + zeros.
+	n := aDecimal coefficient // (DecimalDigits tenTo: zeros).
+	place negated > (coefficient highBit + 64) ifTrue: [ ^ nil ].
+	d := 1.
+	place >= 0
+		ifTrue: [ n := n * (DecimalDigits tenTo: place) ]
+		ifFalse: [
+				| divisor |
+				d := DecimalDigits tenTo: place negated.
+				divisor := n gcd: d.
+				n := n // divisor.
+				d := d // divisor ].
+	twos := coefficient lowBit - 1.
+	rest := coefficient bitShift: twos negated.
+	twos := twos + exponent.
+	fives := exponent.
+	[ rest \\ 5 = 0 ] whileTrue: [
+			rest := rest // 5.
+			fives := fives + 1 ].
+	(twos \\ d = 0 and: [ fives \\ d = 0 ]) ifFalse: [ ^ nil ].
+	rest > 1 ifTrue: [
+			aDecimal isSigned ifTrue: [ ^ nil ].
+			rest := (self exactRoot: d of: rest) ifNil: [ ^ nil ].
+			rest highBit - 1 * n > (anInteger * 4) ifTrue: [ ^ nil ].
+			rest := rest raisedToInteger: n ].
+	aDecimal isSigned ifTrue: [ n := n negated ].
+	twos := twos // d * n.
+	fives := fives // d * n.
+	low := twos min: fives.
+	(twos - low > (anInteger * 4) or: [ fives - low > (anInteger * 2) ]) ifTrue: [ ^ nil ].
+	coefficientOfResult := (rest bitShift: twos - low) * (5 raisedToInteger: fives - low).
+	digits := DecimalDigits countIn: coefficientOfResult.
+	digits > anInteger ifTrue: [ ^ nil ].
+	zeros := (d = 1 and: [ n > 0 ])
+		         ifTrue: [ low - (exponent * n) min: anInteger - digits ]
+		         ifFalse: [ 0 ].
+	^ self class negative: false coefficient: coefficientOfResult * (DecimalDigits tenTo: zeros) exponent: low - zeros
+]
+
+{ #category : 'private' }
 DecimalFinite >> exactProductWith: aDecimal [
 
 	aDecimal isFinite ifFalse: [ ^ aDecimal exactProductWith: self ].
@@ -88,6 +198,17 @@ DecimalFinite >> exactProductWith: aDecimal [
 		  negative: negative ~~ aDecimal isSigned
 		  coefficient: coefficient * aDecimal coefficient
 		  exponent: exponent + aDecimal exponent
+]
+
+{ #category : 'private' }
+DecimalFinite >> exactRoot: anInteger of: aNumber [
+	"Answer the integer whose power is aNumber, which is more than one, or nil when there is none."
+
+	| root |
+	anInteger = 1 ifTrue: [ ^ aNumber ].
+	anInteger > aNumber highBit ifTrue: [ ^ nil ].
+	root := aNumber nthRootTruncated: anInteger.
+	^ (root raisedToInteger: anInteger) = aNumber ifTrue: [ root ]
 ]
 
 { #category : 'private' }
@@ -109,6 +230,62 @@ DecimalFinite >> exponent [
 	"Answer the power of ten of my last digit: -2 for 1.20."
 
 	^ exponent
+]
+
+{ #category : 'private' }
+DecimalFinite >> exponentialIn: aDecimalContext [
+
+	| place precision limit |
+	coefficient = 0 ifTrue: [ ^ Decimal one ].
+	place := self adjustedExponent.
+	precision := aDecimalContext precision.
+	place < (-1 - precision) ifTrue: [
+			^ self
+				  besideOneIn: aDecimalContext
+				  rounding: self halfEven
+				  negative: false
+				  below: negative ].
+	limit := negative
+		         ifTrue: [ 1 - aDecimalContext tinyExponent ]
+		         ifFalse: [ aDecimalContext maximumExponent + 1 ].
+	place > (DecimalDigits countIn: limit * 3) ifTrue: [
+			^ aDecimalContext
+				  negative: false
+				  coefficient: 1
+				  exponent: (negative
+						   ifTrue: [ limit negated ]
+						   ifFalse: [ limit ])
+				  rounding: self halfEven ].
+	^ aDecimalContext
+		  resultOf: [ :extra |
+				  | digits bits |
+				  digits := precision + extra.
+				  bits := DecimalApproximation bitsForDigits: digits + (place max: 0).
+				  DecimalApproximation
+					  exponentialOf: (self fixedPoint: bits)
+					  bits: bits
+					  digits: digits
+					  into: [ :number :power | self class negative: false coefficient: number exponent: power ] ]
+		  rounding: self halfEven
+]
+
+{ #category : 'private' }
+DecimalFinite >> fixedPoint: bits [
+	"Answer me as an integer that stands for a fraction of a power of two."
+
+	| value |
+	value := exponent >= 0
+		         ifTrue: [ coefficient * (DecimalDigits tenTo: exponent) bitShift: bits ]
+		         ifFalse: [ (coefficient bitShift: bits) // (DecimalDigits tenTo: exponent negated) ].
+	^ negative
+		  ifTrue: [ value negated ]
+		  ifFalse: [ value ]
+]
+
+{ #category : 'private' }
+DecimalFinite >> halfEven [
+
+	^ DecimalRounding named: #halfEven
 ]
 
 { #category : 'private' }
@@ -145,9 +322,29 @@ DecimalFinite >> isFinite [
 ]
 
 { #category : 'testing' }
+DecimalFinite >> isIntegral [
+
+	^ coefficient = 0 or: [
+			  exponent >= 0 or: [
+				  self adjustedExponent >= 0 and: [ (DecimalDigits trailingZerosIn: coefficient atMost: exponent negated) = exponent negated ] ] ]
+]
+
+{ #category : 'testing' }
 DecimalFinite >> isNormalIn: aDecimalContext [
 
 	^ coefficient ~= 0 and: [ self adjustedExponent >= aDecimalContext minimumExponent ]
+]
+
+{ #category : 'private' }
+DecimalFinite >> isOddIntegral [
+
+	^ exponent <= 0 and: [ (coefficient // (DecimalDigits tenTo: exponent negated)) odd ]
+]
+
+{ #category : 'private' }
+DecimalFinite >> isOne [
+
+	^ (self magnitudeOrderFrom: Decimal one) = 0
 ]
 
 { #category : 'testing' }
@@ -180,6 +377,43 @@ DecimalFinite >> leadingExponentIn: aDecimalContext [
 ]
 
 { #category : 'private' }
+DecimalFinite >> logarithmBits: bits [
+	"Answer my natural logarithm as an integer that stands for a fraction of a power of two."
+
+	| digits |
+	digits := DecimalDigits countIn: coefficient.
+	^ DecimalApproximation
+		  logarithmOf: coefficient
+		  digits: digits
+		  place: exponent + digits - 1
+		  bits: bits
+]
+
+{ #category : 'private' }
+DecimalFinite >> logarithmIn: aDecimalContext place: anInteger scaling: aBlock [
+
+	^ aDecimalContext
+		  resultOf: [ :extra |
+				  | places bits number |
+				  places := aDecimalContext precision + extra - anInteger max: 1.
+				  bits := (DecimalApproximation bitsForDigits: places) + self adjustedExponent abs highBit + 8.
+				  number := DecimalApproximation scaled: (aBlock value: (self logarithmBits: bits) value: bits) bits: bits digits: places.
+				  self class negative: number < 0 coefficient: number abs exponent: places negated ]
+		  rounding: self halfEven
+]
+
+{ #category : 'private' }
+DecimalFinite >> logarithmPlace [
+	"Answer a place that the first digit of my natural logarithm reaches at least. Near one, the logarithm is about as large as the distance to one."
+
+	| place |
+	place := self adjustedExponent.
+	^ (place between: -1 and: 0)
+		  ifTrue: [ (DecimalDigits countIn: (coefficient - (DecimalDigits tenTo: exponent negated)) abs) + exponent - 2 ]
+		  ifFalse: [ (DecimalDigits countIn: place abs) - 1 ]
+]
+
+{ #category : 'private' }
 DecimalFinite >> logicalBits: anInteger [
 
 	| digits |
@@ -204,6 +438,33 @@ DecimalFinite >> magnitudeOrderFrom: aDecimal [
 ]
 
 { #category : 'private' }
+DecimalFinite >> magnitudeRaisedTo: aDecimal negative: aBoolean in: aDecimalContext [
+	"Answer the power without my sign, and with the sign that aBoolean tells. aDecimal is not zero."
+
+	| grows place limit exact |
+	coefficient = 0 ifTrue: [
+			^ aDecimal isSigned
+				  ifTrue: [ DecimalInfinity negative: aBoolean ]
+				  ifFalse: [ self class negative: aBoolean coefficient: 0 exponent: 0 ] ].
+	self isOne ifTrue: [ ^ self oneRaisedTo: aDecimal negative: aBoolean in: aDecimalContext ].
+	grows := self adjustedExponent >= 0 = aDecimal isSigned not.
+	aDecimal isInfinite ifTrue: [
+			^ grows
+				  ifTrue: [ DecimalInfinity negative: aBoolean ]
+				  ifFalse: [ self class negative: aBoolean coefficient: 0 exponent: 0 ] ].
+	place := self logarithmPlace + aDecimal adjustedExponent.
+	limit := grows
+		         ifTrue: [ aDecimalContext maximumExponent + 1 ]
+		         ifFalse: [ aDecimalContext tinyExponent - 1 ].
+	place - 1 >= (DecimalDigits countIn: limit abs) ifTrue: [ ^ aDecimalContext negative: aBoolean coefficient: 1 exponent: limit ].
+	exact := self exactPower: aDecimal digits: aDecimalContext precision + 1.
+	exact ifNil: [ ^ self approximatePower: aDecimal negative: aBoolean in: aDecimalContext ].
+	^ aDecimal isIntegral
+		  ifTrue: [ aDecimalContext negative: aBoolean coefficient: exact coefficient exponent: exact exponent ]
+		  ifFalse: [ aDecimalContext inexactNegative: aBoolean coefficient: exact coefficient exponent: exact exponent ]
+]
+
+{ #category : 'private' }
 DecimalFinite >> magnitudeTotalOrderFrom: aDecimal [
 	"Of two numbers with the same value, the one with the larger exponent comes last."
 
@@ -213,6 +474,13 @@ DecimalFinite >> magnitudeTotalOrderFrom: aDecimal [
 	^ order = 0
 		  ifTrue: [ exponent - aDecimal exponent ]
 		  ifFalse: [ order ]
+]
+
+{ #category : 'private' }
+DecimalFinite >> naturalLogarithmIn: aDecimalContext [
+
+	self isOne ifTrue: [ ^ Decimal zero ].
+	^ self logarithmIn: aDecimalContext place: self logarithmPlace scaling: [ :logarithm :bits | logarithm ]
 ]
 
 { #category : 'private' }
@@ -245,6 +513,26 @@ DecimalFinite >> numberClassIn: aDecimalContext [
 	^ (negative
 		   ifTrue: [ '-' ]
 		   ifFalse: [ '+' ]) , name
+]
+
+{ #category : 'private' }
+DecimalFinite >> oneRaisedTo: aDecimal negative: aBoolean in: aDecimalContext [
+	"The result is one. An integer power gives it as many zeros after the point as a multiplication does, and another power as many as the precision allows."
+
+	| factor place smallest result |
+	smallest := 1 - aDecimalContext precision.
+	aDecimal isIntegral ifFalse: [
+			result := self class negative: aBoolean coefficient: (DecimalDigits tenTo: smallest negated) exponent: smallest.
+			^ aDecimalContext result: result inexact: true rounded: true ].
+	factor := aDecimal isSigned
+		          ifTrue: [ 0 ]
+		          ifFalse: [
+				          aDecimal adjustedExponent > 20
+					          ifTrue: [ aDecimalContext precision ]
+					          ifFalse: [ aDecimal truncated min: aDecimalContext precision ] ].
+	place := exponent * factor max: smallest.
+	result := self class negative: aBoolean coefficient: (DecimalDigits tenTo: place negated) exponent: place.
+	^ aDecimalContext result: result inexact: false rounded: exponent * factor < smallest
 ]
 
 { #category : 'private' }
@@ -377,6 +665,42 @@ DecimalFinite >> plusWithZero: aDecimal negative: aBoolean in: aDecimalContext [
 		  negative: numberIsNegative
 		  coefficient: number coefficient * (DecimalDigits tenTo: number exponent - place)
 		  exponent: place
+]
+
+{ #category : 'private' }
+DecimalFinite >> positiveSquareRootIn: aDecimalContext [
+	"Take the root of an integer with enough digits, and an even exponent. When something is left, a last digit that is 0 or 5 grows by one, so that the rounding that follows is right."
+
+	| square shift isExact root |
+	coefficient = 0 ifTrue: [ ^ aDecimalContext negative: negative coefficient: 0 exponent: exponent // 2 ].
+	square := exponent even
+		          ifTrue: [ coefficient ]
+		          ifFalse: [ coefficient * 10 ].
+	shift := aDecimalContext precision + 1 - ((DecimalDigits countIn: square) + 1 // 2).
+	isExact := true.
+	shift >= 0
+		ifTrue: [ square := square * (DecimalDigits tenTo: 2 * shift) ]
+		ifFalse: [
+				| unit kept |
+				unit := DecimalDigits tenTo: -2 * shift.
+				kept := square // unit.
+				isExact := kept * unit = square.
+				square := kept ].
+	root := DecimalDigits squareRootOf: square.
+	(isExact and: [ root * root = square ]) ifTrue: [
+			^ aDecimalContext
+				  negative: false
+				  coefficient: (shift >= 0
+						   ifTrue: [ root // (DecimalDigits tenTo: shift) ]
+						   ifFalse: [ root * (DecimalDigits tenTo: shift negated) ])
+				  exponent: exponent // 2
+				  rounding: self halfEven ].
+	root \\ 5 = 0 ifTrue: [ root := root + 1 ].
+	^ aDecimalContext
+		  negative: false
+		  coefficient: root
+		  exponent: exponent // 2 - shift
+		  rounding: self halfEven
 ]
 
 { #category : 'private' }
@@ -545,11 +869,14 @@ DecimalFinite >> truncated [
 { #category : 'private' }
 DecimalFinite >> wholeQuotientBy: aDecimal in: aDecimalContext [
 
-	aDecimal isZero ifTrue: [ ^ self overZero: negative ~~ aDecimal isSigned in: aDecimalContext ].
+	| sign |
+	sign := negative ~~ aDecimal isSigned.
+	aDecimal isZero ifTrue: [ ^ self overZero: sign in: aDecimalContext ].
+	aDecimal isInfinite ifTrue: [ ^ self class negative: sign coefficient: 0 exponent: 0 ].
 	^ self
 		  divideBy: aDecimal
 		  in: aDecimalContext
-		  into: [ :quotient :rest :place | self class negative: negative ~~ aDecimal isSigned coefficient: quotient exponent: 0 ]
+		  into: [ :quotient :rest :place | aDecimalContext negative: sign coefficient: quotient exponent: 0 ]
 ]
 
 { #category : 'private' }

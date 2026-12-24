@@ -25,10 +25,24 @@ DecimalInfinity >> asDecimalIn: aDecimalContext [
 ]
 
 { #category : 'private' }
+DecimalInfinity >> decimalLogarithmIn: aDecimalContext [
+
+	^ self
+]
+
+{ #category : 'private' }
 DecimalInfinity >> exactProductWith: aDecimal [
 	"Answer nil when aDecimal is zero."
 
 	^ aDecimal isZero ifFalse: [ self withSign: negative ~= aDecimal isSigned ]
+]
+
+{ #category : 'private' }
+DecimalInfinity >> exponentialIn: aDecimalContext [
+
+	^ negative
+		  ifTrue: [ Decimal zero ]
+		  ifFalse: [ self ]
 ]
 
 { #category : 'comparing' }
@@ -59,11 +73,25 @@ DecimalInfinity >> leadingExponentIn: aDecimalContext [
 ]
 
 { #category : 'private' }
+DecimalInfinity >> magnitudeRaisedTo: aDecimal negative: aBoolean in: aDecimalContext [
+
+	^ aDecimal isSigned
+		  ifTrue: [ DecimalFinite negative: aBoolean coefficient: 0 exponent: 0 ]
+		  ifFalse: [ self withSign: aBoolean ]
+]
+
+{ #category : 'private' }
 DecimalInfinity >> magnitudeTotalOrderFrom: aDecimal [
 
 	^ aDecimal isInfinite
 		  ifTrue: [ 0 ]
 		  ifFalse: [ 1 ]
+]
+
+{ #category : 'private' }
+DecimalInfinity >> naturalLogarithmIn: aDecimalContext [
+
+	^ self
 ]
 
 { #category : 'private' }
@@ -102,6 +130,12 @@ DecimalInfinity >> plus: aDecimal negative: aBoolean in: aDecimalContext [
 	^ (aDecimal isInfinite and: [ negative ~= aBoolean ])
 		  ifTrue: [ aDecimalContext invalid: 'Infinity minus infinity' ]
 		  ifFalse: [ self ]
+]
+
+{ #category : 'private' }
+DecimalInfinity >> positiveSquareRootIn: aDecimalContext [
+
+	^ self
 ]
 
 { #category : 'printing' }

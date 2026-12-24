@@ -352,6 +352,12 @@ Decimal >> copySign: aNumber [
 	^ self withSign: aNumber asDecimalOperand isSigned
 ]
 
+{ #category : 'private' }
+Decimal >> decimalLogarithmIn: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
 { #category : 'arithmetic' }
 Decimal >> divide: aNumber [
 
@@ -382,6 +388,32 @@ Decimal >> engineeringString [
 	"Answer my text in engineering notation, where the exponent is a multiple of three: 12.5E+3 rather than 1.25E+4."
 
 	^ String streamContents: [ :stream | self printOn: stream engineering: true ]
+]
+
+{ #category : 'private' }
+Decimal >> exactProductWith: aDecimal [
+	"Answer the product with all its digits, or nil when zero is multiplied by an infinity."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'functions' }
+Decimal >> exp [
+
+	^ self expIn: DecimalContext current
+]
+
+{ #category : 'functions' }
+Decimal >> expIn: aDecimalContext [
+	"Answer e to the power of me, rounded to the nearest number and half to even, whatever the rounding of the context."
+
+	^ self in: aDecimalContext do: [ self exponentialIn: aDecimalContext ]
+]
+
+{ #category : 'private' }
+Decimal >> exponentialIn: aDecimalContext [
+
+	^ self subclassResponsibility
 ]
 
 { #category : 'arithmetic' }
@@ -419,6 +451,12 @@ Decimal >> in: aDecimalContext do: aBlock [
 ]
 
 { #category : 'private' }
+Decimal >> integralIn: aDecimalContext signaling: aBoolean [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
 Decimal >> isComparableTo: aDecimal [
 	"Tell whether neither of us is a NaN. A signaling one makes the comparison an invalid operation."
 
@@ -446,6 +484,13 @@ Decimal >> isInfinite [
 ]
 
 { #category : 'testing' }
+Decimal >> isIntegral [
+	"Tell whether my value is an integer, as that of 1.00 and 1E+3 is."
+
+	^ false
+]
+
+{ #category : 'testing' }
 Decimal >> isLiteral [
 
 	^ false
@@ -461,6 +506,13 @@ Decimal >> isNaN [
 { #category : 'testing' }
 Decimal >> isNormalIn: aDecimalContext [
 	"Tell whether I am finite, not zero, and with an exponent that the context allows without a loss of digits."
+
+	^ false
+]
+
+{ #category : 'private' }
+Decimal >> isOddIntegral [
+	"Tell whether the integer that I am equal to is odd."
 
 	^ false
 ]
@@ -511,6 +563,48 @@ Decimal >> isSubnormalIn: aDecimalContext [
 Decimal >> isZero [
 
 	^ false
+]
+
+{ #category : 'private' }
+Decimal >> leadingExponentIn: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'functions' }
+Decimal >> ln [
+
+	^ self lnIn: DecimalContext current
+]
+
+{ #category : 'functions' }
+Decimal >> lnIn: aDecimalContext [
+	"Answer my natural logarithm, rounded to the nearest number and half to even, whatever the rounding of the context."
+
+	^ self in: aDecimalContext do: [ self logarithmIn: aDecimalContext or: [ self naturalLogarithmIn: aDecimalContext ] ]
+]
+
+{ #category : 'functions' }
+Decimal >> log10 [
+
+	^ self log10In: DecimalContext current
+]
+
+{ #category : 'functions' }
+Decimal >> log10In: aDecimalContext [
+	"Answer my logarithm in base 10, rounded to the nearest number and half to even, whatever the rounding of the context. For a power of ten it is an integer."
+
+	^ self in: aDecimalContext do: [ self logarithmIn: aDecimalContext or: [ self decimalLogarithmIn: aDecimalContext ] ]
+]
+
+{ #category : 'private' }
+Decimal >> logarithmIn: aDecimalContext or: aBlock [
+	"Answer the value of aBlock when I am more than zero."
+
+	self isZero ifTrue: [ ^ DecimalInfinity negative: true ].
+	^ negative
+		  ifTrue: [ aDecimalContext invalid: 'The logarithm of a negative number' ]
+		  ifFalse: aBlock
 ]
 
 { #category : 'exponent' }
@@ -606,6 +700,12 @@ Decimal >> magnitudeOrderThenTotalOrderFrom: aDecimal [
 ]
 
 { #category : 'private' }
+Decimal >> magnitudeRaisedTo: aDecimal negative: aBoolean in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
 Decimal >> magnitudeTotalOrderFrom: aDecimal [
 	"Compare with aDecimal, which has the same rank, without the signs."
 
@@ -682,6 +782,18 @@ Decimal >> nanWith: aDecimal [
 	"Answer the NaN that an operation on both of us gives, or nil when neither of us is one."
 
 	^ aDecimal isNaN ifTrue: [ aDecimal ]
+]
+
+{ #category : 'private' }
+Decimal >> naturalLogarithmIn: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+Decimal >> nearRemainderBy: aDecimal in: aDecimalContext [
+
+	^ self subclassResponsibility
 ]
 
 { #category : 'arithmetic' }
@@ -779,6 +891,12 @@ Decimal >> orderWithTotalOrderFrom: aDecimal [
 ]
 
 { #category : 'private' }
+Decimal >> over: aDecimal in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
 Decimal >> plainInteger [
 	"Answer the integer that I am when my exponent is 0, else nil."
 
@@ -791,11 +909,48 @@ Decimal >> plus [
 	^ self plusIn: DecimalContext current
 ]
 
+{ #category : 'private' }
+Decimal >> plus: aDecimal negative: aBoolean in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
 { #category : 'arithmetic' }
 Decimal >> plusIn: aDecimalContext [
 	"Answer 0 + myself, which is me rounded as the context asks."
 
 	^ self in: aDecimalContext do: [ self signed: (self signOfZeroIn: aDecimalContext else: negative) in: aDecimalContext ]
+]
+
+{ #category : 'private' }
+Decimal >> positiveSquareRootIn: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'functions' }
+Decimal >> power: aNumber [
+
+	^ self power: aNumber in: DecimalContext current
+]
+
+{ #category : 'functions' }
+Decimal >> power: aNumber in: aDecimalContext [
+	"Answer me raised to the power of aNumber, rounded as the context asks. The result is right to its last digit. A negative number can only be raised to an integer."
+
+	^ self with: aNumber in: aDecimalContext do: [ :other |
+			  | whole |
+			  whole := other isIntegral.
+			  other isZero
+				  ifTrue: [
+						  self isZero
+							  ifTrue: [ aDecimalContext invalid: 'Zero to the power of zero' ]
+							  ifFalse: [ Decimal one ] ]
+				  ifFalse: [
+						  (negative and: [ whole not and: [ self isZero not ] ])
+							  ifTrue: [ aDecimalContext invalid: 'A negative number to a power that is not an integer' ]
+							  ifFalse: [
+							  self magnitudeRaisedTo: other negative: (negative and: [ whole and: [ other isOddIntegral ] ]) in: aDecimalContext ] ] ]
 ]
 
 { #category : 'printing' }
@@ -838,6 +993,18 @@ Decimal >> quantize: aNumber in: aDecimalContext [
 ]
 
 { #category : 'private' }
+Decimal >> quantizeLike: aDecimal in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+Decimal >> quantizeTo: anInteger rounding: aDecimalRounding in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
 Decimal >> quantumKey [
 
 	^ self subclassResponsibility
@@ -876,6 +1043,12 @@ Decimal >> remainder: aNumber in: aDecimalContext [
 	^ self with: aNumber in: aDecimalContext do: [ :other | self remainderBy: other in: aDecimalContext ]
 ]
 
+{ #category : 'private' }
+Decimal >> remainderBy: aDecimal in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
 { #category : 'arithmetic' }
 Decimal >> remainderNear: aNumber [
 
@@ -905,6 +1078,12 @@ Decimal >> rotate: aNumber in: aDecimalContext [
 				  upTo: aDecimalContext precision
 				  in: aDecimalContext
 				  do: [ :places | self rotatedBy: places precision: aDecimalContext precision ] ]
+]
+
+{ #category : 'private' }
+Decimal >> rotatedBy: anInteger precision: anotherInteger [
+
+	^ self subclassResponsibility
 ]
 
 { #category : 'rounding' }
@@ -976,6 +1155,12 @@ Decimal >> scaleB: aNumber in: aDecimalContext [
 				  do: [ :shift | self scaledBy: shift in: aDecimalContext ] ]
 ]
 
+{ #category : 'private' }
+Decimal >> scaledBy: anInteger in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
 { #category : 'printing' }
 Decimal >> scientificString [
 	"Answer my text in scientific notation, the same as printString."
@@ -1002,6 +1187,12 @@ Decimal >> shift: aNumber in: aDecimalContext [
 ]
 
 { #category : 'private' }
+Decimal >> shiftedBy: anInteger precision: anotherInteger [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
 Decimal >> signOfOne [
 
 	^ negative
@@ -1014,6 +1205,28 @@ Decimal >> signOfZeroIn: aDecimalContext else: aBoolean [
 	"Answer whether the result is negative: aBoolean, but for a zero, which is what 0 + myself gives."
 
 	^ aBoolean
+]
+
+{ #category : 'private' }
+Decimal >> signed: aBoolean in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'functions' }
+Decimal >> squareRoot [
+
+	^ self squareRootIn: DecimalContext current
+]
+
+{ #category : 'functions' }
+Decimal >> squareRootIn: aDecimalContext [
+	"Answer my square root, rounded to the nearest number and half to even, whatever the rounding of the context. It is an invalid operation when I am negative."
+
+	^ self in: aDecimalContext do: [
+			  (negative and: [ self isZero not ])
+				  ifTrue: [ aDecimalContext invalid: 'The square root of a negative number' ]
+				  ifFalse: [ self positiveSquareRootIn: aDecimalContext ] ]
 ]
 
 { #category : 'printing' }
@@ -1049,6 +1262,12 @@ Decimal >> subtract: aNumber in: aDecimalContext [
 ]
 
 { #category : 'private' }
+Decimal >> times: aDecimal in: aDecimalContext [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
 Decimal >> totalOrderFrom: aDecimal [
 
 	| order |
@@ -1063,6 +1282,12 @@ Decimal >> trimmed [
 	"Answer my value without zeros at the end of its fraction: 1.200 gives 1.2, and 1200 stays. With a positive exponent every zero at the end goes. Nothing is rounded."
 
 	^ self
+]
+
+{ #category : 'private' }
+Decimal >> wholeQuotientBy: aDecimal in: aDecimalContext [
+
+	^ self subclassResponsibility
 ]
 
 { #category : 'private' }
@@ -1087,6 +1312,12 @@ Decimal >> withInteger: aDecimal upTo: aLimit in: aDecimalContext do: aBlock [
 
 { #category : 'private' }
 Decimal >> withSign: aBoolean [
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+Decimal >> withoutTrailingZerosIn: aDecimalContext [
 
 	^ self subclassResponsibility
 ]

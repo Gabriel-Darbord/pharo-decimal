@@ -5,7 +5,7 @@ A case that is not run is named in `leftOut`, with the reason. The only others a
 "
 Class {
 	#name : 'DecimalOfficialTest',
-	#superclass : 'TestCase',
+	#superclass : 'DecimalCasesTest',
 	#category : 'Decimal-Tests-Files',
 	#package : 'Decimal-Tests',
 	#tag : 'Files'
@@ -13,32 +13,21 @@ Class {
 
 { #category : 'running' }
 DecimalOfficialTest >> assertFiles: aBlock [
-	"Run the cases of the files whose name aBlock accepts, and show the first ones that fail."
+	"Run the cases of the files whose name aBlock accepts."
 
-	| failures leftOut |
-	failures := OrderedCollection new.
-	leftOut := self leftOut.
-	DecimalTestFiles names select: aBlock thenDo: [ :name |
-			DecimalTestScript new casesIn: (DecimalTestFiles textNamed: name) do: [ :each |
-					(each hasNullOperand or: [ leftOut includesKey: each identifier ]) ifFalse: [
-						each failure ifNotNil: [ :text | failures add: text ] ] ] ].
-	self assert: failures isEmpty description: [
-			'{1} cases failed. {2}' format: {
-					failures size.
-					(String lf join: (failures first: (failures size min: 20))) } ]
-]
-
-{ #category : 'accessing' }
-DecimalOfficialTest >> defaultTimeLimit [
-
-	^ 5 minutes
+	self
+		assertCases: (DecimalTestFiles names select: aBlock thenCollect: [ :name | DecimalTestFiles textNamed: name ])
+		leavingOut: self leftOut keys asSet
 ]
 
 { #category : 'accessing' }
 DecimalOfficialTest >> leftOut [
-	"Answer the reasons of the cases that are not run, by their name."
+	"Answer the names of the cases that are not run, with the reason. The tests of Python leave them out for the same reason. They also leave out scbx164 and scbx165, which pass here."
 
-	^ Dictionary new
+	| reason |
+	reason := 'decNumber refuses exp, ln, log10 and power when the precision or an exponent has more than six digits. The specification has no such limit, and these cases expect the refusal.'.
+	^ (#( expx901 expx902 expx903 expx905 lnx901 lnx902 lnx903 lnx905 logx901 logx902 logx903 logx905 powx1183 powx1184 powx4001
+	      powx4002 powx4003 powx4005 powx4008 powx4010 powx4012 powx4014 ) collect: [ :each | each asString -> reason ]) asDictionary
 ]
 
 { #category : 'private' }
