@@ -29,3 +29,5 @@
 - Decimal numbers are written to JSON with every digit and their last zeros, by
   STON and NeoJSON. NaN and the infinities raise an error, because JSON does not
   have them. STON saves a decimal number as `Decimal['19.990']`, and reads it again.
+- Dividing short numbers takes about a third of the time that it took, and less
+  when the quotient is exact.

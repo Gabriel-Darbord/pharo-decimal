@@ -483,6 +483,27 @@ DecimalFinite >> logicalBits: anInteger [
 ]
 
 { #category : 'private' }
+DecimalFinite >> longOver: divisor negative: aBoolean exponent: ideal in: aDecimalContext [
+	"Divide once, with one digit more than the precision."
+
+	| shift dividend scaled quotient |
+	dividend := coefficient.
+	scaled := divisor.
+	shift := (DecimalDigits countIn: divisor) - (DecimalDigits countIn: dividend) + aDecimalContext precision + 1.
+	shift >= 0
+		ifTrue: [ dividend := dividend * (DecimalDigits tenTo: shift) ]
+		ifFalse: [ scaled := divisor * (DecimalDigits tenTo: shift negated) ].
+	quotient := dividend quo: scaled.
+	^ self
+		  quotient: quotient
+		  isExact: quotient * scaled = dividend
+		  shift: shift
+		  negative: aBoolean
+		  exponent: ideal
+		  in: aDecimalContext
+]
+
+{ #category : 'private' }
 DecimalFinite >> magnitudeOrderFrom: aDecimal [
 	"Compare without the signs. When the exponents are not close, the first digits are compared by their place before any zero is added, so that a large exponent costs nothing."
 
@@ -629,32 +650,27 @@ DecimalFinite >> orderFromFraction: aFraction [
 
 { #category : 'private' }
 DecimalFinite >> over: aDecimal in: aDecimalContext [
-	"Divide with one digit more than the precision. When something is left after it, a last digit 1 stands for it, so that the rounding that follows is right."
 
-	| sign shift dividend divisor quotient ideal place zeros |
+	| sign ideal divisor |
 	sign := negative ~~ aDecimal isSigned.
 	aDecimal isFinite ifFalse: [ ^ aDecimalContext tinyZero: sign ].
 	aDecimal isZero ifTrue: [ ^ self overZero: sign in: aDecimalContext ].
 	ideal := exponent - aDecimal exponent.
 	coefficient == 0 ifTrue: [ ^ aDecimalContext negative: sign coefficient: 0 exponent: ideal ].
-	dividend := coefficient.
 	divisor := aDecimal coefficient.
-	shift := (DecimalDigits countIn: divisor) - (DecimalDigits countIn: dividend) + aDecimalContext precision + 1.
-	shift >= 0
-		ifTrue: [ dividend := dividend * (DecimalDigits tenTo: shift) ]
-		ifFalse: [ divisor := divisor * (DecimalDigits tenTo: shift negated) ].
-	quotient := dividend quo: divisor.
-	place := ideal - shift.
-	quotient * divisor = dividend
-		ifTrue: [
-				place < ideal ifTrue: [
-						zeros := DecimalDigits trailingZerosIn: quotient atMost: shift.
-						quotient := quotient quo: (DecimalDigits tenTo: zeros).
-						place := place + zeros ] ]
-		ifFalse: [
-				quotient := quotient * 10 + 1.
-				place := place - 1 ].
-	^ aDecimalContext negative: sign coefficient: quotient exponent: place
+	^ (coefficient isLarge or: [ divisor >= (DecimalDigits tenTo: 12) or: [ aDecimalContext precision > 72 ] ])
+		  ifTrue: [
+				  self
+					  longOver: divisor
+					  negative: sign
+					  exponent: ideal
+					  in: aDecimalContext ]
+		  ifFalse: [
+				  self
+					  shortOver: divisor
+					  negative: sign
+					  exponent: ideal
+					  in: aDecimalContext ]
 ]
 
 { #category : 'private' }
@@ -894,6 +910,16 @@ DecimalFinite >> quantumKey [
 ]
 
 { #category : 'private' }
+DecimalFinite >> quotient: anInteger isExact: isExact shift: shift negative: aBoolean exponent: ideal in: aDecimalContext [
+	"The coefficient was divided after it got shift zeros. When the quotient is exact, take off the zeros that this put at its end. When something is left after it, a last digit 1 stands for it, so that the rounding that follows is right."
+
+	| zeros |
+	isExact ifFalse: [ ^ aDecimalContext negative: aBoolean coefficient: anInteger * 10 + 1 exponent: ideal - shift - 1 ].
+	zeros := DecimalDigits trailingZerosIn: anInteger atMost: shift.
+	^ aDecimalContext negative: aBoolean coefficient: (anInteger quo: (DecimalDigits tenTo: zeros)) exponent: ideal - shift + zeros
+]
+
+{ #category : 'private' }
 DecimalFinite >> quotientBy: aNumber rounded: aSymbol [
 	"Answer the integer near the exact quotient, on the side that aSymbol tells."
 
@@ -976,6 +1002,49 @@ DecimalFinite >> shiftedBy: anInteger precision: anotherInteger [
 		          ifTrue: [ digits // (DecimalDigits tenTo: anInteger negated) ]
 		          ifFalse: [ digits * (DecimalDigits tenTo: anInteger) \\ (DecimalDigits tenTo: anotherInteger) ].
 	^ self class negative: negative coefficient: digits exponent: exponent
+]
+
+{ #category : 'private' }
+DecimalFinite >> shortOver: divisor negative: aBoolean exponent: ideal in: aDecimalContext [
+	"Divide as one does by hand, but with a group of digits at each step. My coefficient is a small integer and divisor has at most 12 digits, so each step computes with small integers, of up to 18 digits. The digits found go in groups of 18 to head, the only number that can be a large integer.
+	With a precision of more than 72 digits, one division of large integers takes less time."
+
+	| precision count head group place digits shift rest step next |
+	precision := aDecimalContext precision.
+	count := DecimalDigits countIn: divisor.
+	shift := (precision + count + 1 min: 18) - (DecimalDigits countIn: coefficient) max: 0.
+	rest := coefficient * (DecimalDigits tenTo: shift).
+	group := rest quo: divisor.
+	rest := rest - (group * divisor).
+	place := digits := DecimalDigits countIn: group.
+	head := 0.
+	[ rest == 0 or: [ digits >= precision ] ] whileFalse: [
+			place = 18 ifTrue: [
+					head := head * (DecimalDigits tenTo: 18) + group.
+					group := place := 0 ].
+			step := 18 - (count max: place) min: precision - digits.
+			rest := rest * (DecimalDigits tenTo: step).
+			next := rest quo: divisor.
+			rest := rest - (next * divisor).
+			group := group * (DecimalDigits tenTo: step) + next.
+			place := place + step.
+			digits := digits + step.
+			shift := shift + step ].
+	head == 0 ifFalse: [ group := head * (DecimalDigits tenTo: place) + group ].
+	(rest == 0 or: [ digits > precision or: [ (aDecimalContext holdsExponent: ideal - shift + digits - 1) not ] ]) ifTrue: [
+			^ self
+				  quotient: group
+				  isExact: rest == 0
+				  shift: shift
+				  negative: aBoolean
+				  exponent: ideal
+				  in: aDecimalContext ].
+	^ aDecimalContext
+		  negative: aBoolean
+		  coefficient: group
+		  discarding: rest
+		  of: divisor
+		  exponent: ideal - shift
 ]
 
 { #category : 'testing' }

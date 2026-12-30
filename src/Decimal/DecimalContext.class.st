@@ -227,6 +227,13 @@ DecimalContext >> hasSignaled: aSymbol [
 ]
 
 { #category : 'results' }
+DecimalContext >> holdsExponent: anInteger [
+	"Tell whether a number whose first digit has this exponent is in my limits, and is not subnormal."
+
+	^ anInteger between: minimumExponent and: maximumExponent
+]
+
+{ #category : 'results' }
 DecimalContext >> holdsPayload: anInteger [
 	"Tell whether a NaN with anInteger as payload fits in my precision. In the formats of IEEE 754 the first digit has no place in a NaN."
 
@@ -335,9 +342,8 @@ DecimalContext >> namesIn: aMask [
 DecimalContext >> negative: aBoolean coefficient: anInteger digits: digits exponent: anotherInteger rounding: aDecimalRounding [
 	"Discard the last digits, as many as the precision or the smallest exponent asks."
 
-	| subnormal newExponent kept remainder unit signals |
-	newExponent := anotherInteger + digits - precision.
-	(subnormal := newExponent < self tinyExponent) ifTrue: [ newExponent := self tinyExponent ].
+	| newExponent kept remainder unit |
+	newExponent := anotherInteger + digits - precision max: self tinyExponent.
 	newExponent - anotherInteger > digits
 		ifTrue: [ "Everything is discarded, and it is less than a tenth of the last digit. Its size does not matter more."
 				kept := 0.
@@ -347,21 +353,51 @@ DecimalContext >> negative: aBoolean coefficient: anInteger digits: digits expon
 				unit := DecimalDigits tenTo: newExponent - anotherInteger.
 				kept := anInteger quo: unit.
 				remainder := anInteger - (kept * unit) ].
+	^ self
+		  negative: aBoolean
+		  coefficient: kept
+		  discarding: remainder
+		  of: unit
+		  exponent: newExponent
+		  rounding: aDecimalRounding
+]
+
+{ #category : 'results' }
+DecimalContext >> negative: aBoolean coefficient: anInteger discarding: aRemainder of: aUnit exponent: anotherInteger [
+	"anInteger has as many digits as my precision. Something more is left, aRemainder / aUnit of its last digit."
+
+	^ self
+		  negative: aBoolean
+		  coefficient: anInteger
+		  discarding: aRemainder
+		  of: aUnit
+		  exponent: anotherInteger
+		  rounding: rounding
+]
+
+{ #category : 'private' }
+DecimalContext >> negative: aBoolean coefficient: anInteger discarding: aRemainder of: aUnit exponent: anotherInteger rounding: aDecimalRounding [
+	"Round anInteger, which has as many digits as the precision asks, or fewer when the exponent is the smallest one. What was discarded is aRemainder / aUnit of its last digit."
+
+	| subnormal kept newExponent signals |
+	kept := anInteger.
+	newExponent := anotherInteger.
+	subnormal := newExponent <= self tinyExponent and: [ kept == 0 or: [ (DecimalDigits countIn: kept) < precision ] ].
 	signals := Rounded.
-	remainder == 0 ifFalse: [
+	aRemainder == 0 ifFalse: [
 			signals := signals + Inexact.
 			(aDecimalRounding
 				 isAwayFromZero: kept
 				 negative: aBoolean
-				 discarding: remainder
-				 of: unit) ifTrue: [
+				 discarding: aRemainder
+				 of: aUnit) ifTrue: [
 					kept := kept + 1.
 					kept = (DecimalDigits tenTo: precision) ifTrue: [
 							kept := kept quo: 10.
 							newExponent := newExponent + 1.
 							newExponent > self topExponent ifTrue: [ ^ self overflow: aBoolean rounding: aDecimalRounding ] ] ] ].
 	subnormal ifTrue: [
-			signals := signals + (remainder == 0
+			signals := signals + (aRemainder == 0
 				            ifTrue: [ Subnormal ]
 				            ifFalse: [ Subnormal + Underflow ]) + (kept = 0
 				            ifTrue: [ Clamped ]
