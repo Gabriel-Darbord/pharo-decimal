@@ -19,10 +19,17 @@ DecimalCasesTest >> assertCases: aCollectionOfTexts leavingOut: names [
 			DecimalTestScript new casesIn: text do: [ :each |
 					(each hasNullOperand or: [ names includes: each identifier ]) ifFalse: [
 						each failure ifNotNil: [ :failure | failures add: failure ] ] ] ].
-	self assert: failures isEmpty description: [
+	self assertNoFailure: failures
+]
+
+{ #category : 'asserting' }
+DecimalCasesTest >> assertNoFailure: aCollectionOfTexts [
+	"Show the first ones."
+
+	self assert: aCollectionOfTexts isEmpty description: [
 			'{1} cases failed. {2}' format: {
-					failures size.
-					(String lf join: (failures first: (failures size min: 20))) } ]
+					aCollectionOfTexts size.
+					(String lf join: (aCollectionOfTexts first: (aCollectionOfTexts size min: 20))) } ]
 ]
 
 { #category : 'running' }

@@ -50,6 +50,25 @@ DecimalReader >> next [
 					  nil ] ]
 ]
 
+{ #category : 'reading' }
+DecimalReader >> nextAfter: anInteger negative: aBoolean exponent: aBlock [
+	"Answer the number whose integer part is anInteger, which the reader of a longer text has read, with its sign in aBoolean. It is an integer when neither a point nor an exponent comes next. aBlock reads the exponent after its letter, because each format has its own rules for it.
+	I never go back in the stream, so it need not understand position:. Its digits are those of Character>>isDigit, as in the readers of JSON."
+
+	| digits exponent |
+	digits := (stream peekFor: $.) ifTrue: [ self nextFraction ].
+	exponent := ((stream peekFor: $e) or: [ stream peekFor: $E ]) ifTrue: [ aBlock value ].
+	(digits isNil and: [ exponent isNil ]) ifTrue: [
+			^ aBoolean
+				  ifTrue: [ anInteger negated ]
+				  ifFalse: [ anInteger ] ].
+	digits ifNil: [ digits := '' ].
+	^ DecimalFinite
+		  negative: aBoolean
+		  coefficient: anInteger * (DecimalDigits tenTo: digits size) + (self integerFrom: digits)
+		  exponent: (exponent ifNil: [ 0 ]) - digits size
+]
+
 { #category : 'private' }
 DecimalReader >> nextDigitsOn: aStream [
 	"Answer how many digits I copy."
@@ -94,6 +113,14 @@ DecimalReader >> nextFinite: aBoolean [
 			stream position: start.
 			^ nil ].
 	^ DecimalFinite negative: aBoolean coefficient: (self integerFrom: digits contents) exponent: self nextExponent - fraction
+]
+
+{ #category : 'private' }
+DecimalReader >> nextFraction [
+	"Answer the digits that come next, maybe none."
+
+	^ String streamContents: [ :digits |
+		  [ stream atEnd not and: [ stream peek isDigit ] ] whileTrue: [ digits nextPut: (Character digitValue: stream next digitValue) ] ]
 ]
 
 { #category : 'private' }

@@ -20,7 +20,7 @@ DecimalExamplesTest >> examplesIn: aString do: aBlock [
 			| start |
 			start := line findString: '.   "'.
 			(start > 0 and: [ line first = Character tab ]) ifTrue: [
-				aBlock value: (line first: start - 1) value: (line copyFrom: start + 5 to: line size - 1) ] ]
+				aBlock value: (line first: start - 1) value: (self resultIn: line from: start + 5) ] ]
 ]
 
 { #category : 'private' }
@@ -37,18 +37,26 @@ DecimalExamplesTest >> examplesOnPage: aString do: aBlock [
 								start := line findString: '.   "'.
 								code := code , line , String cr.
 								start > 0 ifTrue: [
-										expected := line copyFrom: start + 5 to: line size - 1.
+										expected := self resultIn: line from: start + 5.
 										aBlock value: code value: expected.
 										(expected beginsWith: 'raises ') ifTrue: [ code := '' ] ] ] ] ]
 ]
 
+{ #category : 'private' }
+DecimalExamplesTest >> resultIn: aLine from: anInteger [
+	"The result is a comment at the end of the line, where a double quote is written twice."
+
+	^ (aLine copyFrom: anInteger to: aLine size - 1) copyReplaceAll: '""' with: '"'
+]
+
 { #category : 'tests' }
 DecimalExamplesTest >> testExamplesInClassComments [
+	"Decimal-NeoJSON is there only when its group is loaded."
 
 	| count |
 	count := 0.
-	#( 'Decimal' 'Decimal-Tests' ) do: [ :package |
-			package asPackage definedClasses do: [ :class |
+	(self class packageOrganizer packages select: [ :package | package name beginsWith: 'Decimal' ]) do: [ :package |
+			package definedClasses do: [ :class |
 					self examplesIn: class comment do: [ :code :expected |
 							count := count + 1.
 							self assert: (self textOf: code for: class) equals: expected ] ] ].

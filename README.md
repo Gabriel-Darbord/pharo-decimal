@@ -19,8 +19,25 @@ It follows the [General Decimal Arithmetic](https://speleotrove.com/decimal/deca
 - Square root, exponential, logarithms and power, right to the last digit, for any precision.
 - The formats of 32, 64 and 128 bits, in both encodings.
 - Arithmetic and comparison with the integers, fractions and scaled decimals of Pharo.
+- Numbers in JSON and STON, read and written with every digit.
 
 It is written in Pharo only, and checked with the official test cases of the specification.
+
+## An invoice in JSON
+
+Most readers of JSON make a `Float` of `19.90`. This one keeps the digits, and so does the text that is written:
+
+```smalltalk
+| invoice total |
+invoice := DecimalSTONReader fromString:
+	'{"lines": [{"count": 3, "price": 19.90}, {"count": 2, "price": 0.15}]}'.
+total := (invoice at: 'lines') inject: 0 into: [ :sum :line |
+	(line at: 'count') * (line at: 'price') + sum ].
+total.   "60.00"
+STONJSON toString: (Dictionary with: 'total' -> total).   "'{""total"":60.00}'"
+```
+
+There is [a reader for NeoJSON](docs/storage.md#json) too.
 
 ## Load it
 
@@ -31,7 +48,11 @@ Metacello new
 	load.
 ```
 
-It loads in Pharo 13, 14 and 15. The group `Core` leaves out the pane for the Inspector, and the group `Tests` adds the tests.
+It loads in Pharo 13, 14 and 15, and needs nothing else. To choose a group, write `load: 'WithNeoJSON'` instead of `load`:
+
+- `Core` leaves out the pane for the Inspector.
+- `WithNeoJSON` adds NeoJSON, at a fixed version, and a reader for it.
+- `Tests` adds the tests, and what `WithNeoJSON` adds.
 
 ## Read more
 
@@ -39,7 +60,7 @@ It loads in Pharo 13, 14 and 15. The group `Core` leaves out the pane for the In
 - [Which number to use](docs/choosing.md): when an integer of cents, a fraction, a scaled decimal or a float is better.
 - [The context](docs/context.md): precision, rounding and signals.
 - [With the other numbers of Pharo](docs/numbers.md): what `+`, `=`, `<` and `hash` do, and why.
-- [Texts, files and databases](docs/storage.md)
+- [Texts, JSON, files and databases](docs/storage.md)
 - [The formats of IEEE 754](docs/formats.md)
 - [Speed](docs/speed.md)
 - [How it is checked](docs/tests.md)

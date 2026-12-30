@@ -1,6 +1,6 @@
 # How it is checked
 
-The tests are in the package `Decimal-Tests`. Load the group `Tests` of the baseline. The numbers load without the tests and without any test data.
+The tests are in the packages `Decimal-Tests` and `Decimal-NeoJSON-Tests`. Load the group `Tests` of the baseline. The numbers load without the tests and without any test data.
 
 ## The official test cases
 
@@ -34,6 +34,26 @@ They have all operations, all roundings, precisions from 1 to 100, and special v
 python -I scripts/random_formats.py formats.txt --count 100000 --decnumber libdecnumber.so
 export DECIMAL_RANDOM_FORMATS=$PWD/formats.txt
 ```
+
+## JSON
+
+`DecimalSTONTest` and `DecimalNeoJSONTest` run the same tests with the two libraries. Two of these tests need files.
+
+Which texts are accepted is compared on the files of [JSONTestSuite](https://github.com/nst/JSONTestSuite), by Nicolas Seriot, under the MIT licence. On each file, a reader must accept or refuse what the one that it extends does. For two files, the test for STON says itself what is expected. `STONReader` computes the power of ten. It accepts `123e-10000000` after some minutes, and the exponent of the other file has more than 100 digits, so no memory can hold its power of ten.
+
+The values and digits are compared with those of the module `json` of Python, with `parse_float=Decimal`. A script writes random documents and what Python reads in them. The tests read them and write them again, and then the script checks what they wrote:
+
+```sh
+git clone https://github.com/nst/JSONTestSuite.git suite
+git -C suite checkout 1ef36fa01286573e846ac449e8683f8833c5b26a
+mkdir json
+python -I scripts/random_json.py write json --count 20000 --seed 1
+export DECIMAL_JSON_SUITE=$PWD/suite DECIMAL_RANDOM_JSON=$PWD/json
+# run the tests, then
+python -I scripts/random_json.py check json
+```
+
+## All the files at once
 
 On Linux, `sh scripts/test_data.sh DIRECTORY` makes all of this, and the archive of the official cases, from pinned versions. It writes the variables in the file `environment` of that directory. The CI uses it.
 

@@ -45,3 +45,5 @@ jobs:
         timeout-minutes: 20
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read with Python the JSON that Pharo wrote
+        run: python -I scripts/random_json.py check "$DECIMAL_RANDOM_JSON"

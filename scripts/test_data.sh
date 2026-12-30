@@ -3,7 +3,7 @@
 #
 #     sh scripts/test_data.sh /tmp/decimal
 #
-# It needs Linux, curl, unzip, a C compiler and Python 3.14. The last lines
+# It needs Linux, curl, git, unzip, a C compiler and Python 3.14. The last lines
 # write the file `environment` with the variables that the tests look for. What
 # is downloaded is refused when its checksum has changed.
 set -eu
@@ -39,9 +39,21 @@ venv/bin/python -m pip install --quiet --no-deps --only-binary :all: --require-h
 venv/bin/python -I "$scripts/random_cases.py" cases.decTest --count 200000 --seed 1
 venv/bin/python -I "$scripts/random_formats.py" formats.txt --count 100000 --decnumber ./libdecnumber.so
 
+# Documents in JSON that a reader must accept or refuse, by Nicolas Seriot, under
+# the MIT licence. Git checks what it downloads against the name of the commit.
+git init --quiet suite
+git -C suite fetch --quiet --depth 1 https://github.com/nst/JSONTestSuite.git 1ef36fa01286573e846ac449e8683f8833c5b26a
+git -C suite checkout --quiet FETCH_HEAD -- test_parsing test_transform
+
+# The tests write files in this directory, which `random_json.py check` reads.
+mkdir -p json
+venv/bin/python -I "$scripts/random_json.py" write json --count 20000 --seed 1
+
 cat > environment <<END
 DECIMAL_TEST_DATA=$PWD/cases
 DECIMAL_RANDOM_CASES=$PWD/cases.decTest
 DECIMAL_RANDOM_FORMATS=$PWD/formats.txt
+DECIMAL_JSON_SUITE=$PWD/suite
+DECIMAL_RANDOM_JSON=$PWD/json
 DECIMAL_DOCUMENTATION=$(dirname "$scripts")
 END

@@ -9,6 +9,22 @@ Class {
 	#tag : 'Numbers'
 }
 
+{ #category : 'private' }
+DecimalOperationTest >> assertDivide: dividend by: divisor in: aDecimalContext as: aSelector [
+	"aSelector rounds a fraction as the context rounds. An exact quotient has no zeros at its end that the division put there."
+
+	| result scaled isExact |
+	aDecimalContext clearSignals.
+	result := dividend asDecimal divide: divisor asDecimal in: aDecimalContext.
+	scaled := dividend / divisor / (10 raisedTo: result exponent).
+	isExact := scaled isInteger.
+	self assert: result coefficient equals: (scaled perform: aSelector).
+	self assert: (aDecimalContext signals includes: #inexact) equals: isExact not.
+	self assert: (isExact
+			 ifTrue: [ result exponent >= 0 or: [ result coefficient \\ 10 ~= 0 ] ]
+			 ifFalse: [ (DecimalDigits countIn: result coefficient) = aDecimalContext precision ])
+]
+
 { #category : 'tests' }
 DecimalOperationTest >> assertEach: aCollection of: aSelector [
 	"The collection has two operands and the text of the result, one after the other. The precision is 9, as in the examples of the specification."
@@ -72,6 +88,28 @@ DecimalOperationTest >> testDivide [
 			#( '1' '3' '0.333333333' '2' '3' '0.666666667' '5' '2' '2.5' '1' '10' '0.1' '12' '12' '1' '8.00' '2' '4.00' '2.400' '2.0' '1.20'
 			   '1000' '100' '10' '1000' '1' '1000' '2.40E+6' '2' '1.20E+6' )
 		of: #divide:in:
+]
+
+{ #category : 'tests' }
+DecimalOperationTest >> testDivideGivesTheDigitsOfTheFraction [
+	"Short numbers are divided by groups of digits, whose limits are at 12, 18 and 72 digits."
+
+	| dividends divisors |
+	dividends := #( 1 7 1234560 100000000000000000 999999999999999999 1152921504606846975 1152921504606846976 ).
+	divisors := #( 1 3 7 8 1055 1024 99999 390625 999999999999 1000000000000 ).
+	#( 1 2 8 17 18 19 34 35 36 37 54 71 72 73 ) do: [ :precision |
+			#( #down #truncated #up #ceiling #halfUp #rounded ) pairsDo: [ :rounding :selector |
+					| context |
+					context := (DecimalContext extendedDefault: precision)
+						           rounding: rounding;
+						           yourself.
+					dividends do: [ :dividend |
+							divisors do: [ :divisor |
+									self
+										assertDivide: dividend
+										by: divisor
+										in: context
+										as: selector ] ] ] ]
 ]
 
 { #category : 'tests' }
