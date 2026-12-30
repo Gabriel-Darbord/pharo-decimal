@@ -24,3 +24,5 @@
   databases, the formats of IEEE 754, speed, and which number to use.
 - Numbers of up to 34 digits are computed three to five times as fast as scaled
   decimals with as many digits.
+- Numbers in JSON are read with every digit. `DecimalSTONReader` does it with what
+  Pharo has, and `DecimalNeoJSONReader` with NeoJSON, in the group `WithNeoJSON`.

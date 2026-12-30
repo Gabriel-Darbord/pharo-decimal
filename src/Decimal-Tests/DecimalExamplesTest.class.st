@@ -44,11 +44,12 @@ DecimalExamplesTest >> examplesOnPage: aString do: aBlock [
 
 { #category : 'tests' }
 DecimalExamplesTest >> testExamplesInClassComments [
+	"Decimal-NeoJSON is there only when its group is loaded."
 
 	| count |
 	count := 0.
-	#( 'Decimal' 'Decimal-Tests' ) do: [ :package |
-			package asPackage definedClasses do: [ :class |
+	(self class packageOrganizer packages select: [ :package | package name beginsWith: 'Decimal' ]) do: [ :package |
+			package definedClasses do: [ :class |
 					self examplesIn: class comment do: [ :code :expected |
 							count := count + 1.
 							self assert: (self textOf: code for: class) equals: expected ] ] ].
