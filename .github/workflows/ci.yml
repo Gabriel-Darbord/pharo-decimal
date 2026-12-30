@@ -46,6 +46,8 @@ jobs:
         timeout-minutes: 20
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read with Python the JSON that Pharo wrote
+        run: python -I scripts/random_json.py check "$DECIMAL_RANDOM_JSON"
 
   # The one check to require: it passes when every job above passed, or was
   # skipped because the change touches nothing it reads. A skipped matrix job

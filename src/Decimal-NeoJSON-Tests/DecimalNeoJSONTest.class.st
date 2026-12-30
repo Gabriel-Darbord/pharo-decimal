@@ -45,3 +45,28 @@ DecimalNeoJSONTest >> testRefusesAHugeExponent [
 			self should: [ self readerClass superclass fromString: text ] raise: NeoJSONParseError.
 			self should: [ self read: text ] raise: NeoJSONParseError ]
 ]
+
+{ #category : 'tests' }
+DecimalNeoJSONTest >> testWritesAllDigitsWhenFloatsAreRounded [
+
+	| text |
+	text := String streamContents: [ :stream |
+			        (NeoJSONWriter on: stream)
+				        floatPrinter: (NeoJSONFloatPrinter new precision: 3);
+				        nextPut: {
+						        '0.123456' asDecimal.
+						        0.123456 } ].
+	self assert: text equals: '[0.123456,0.123]'
+]
+
+{ #category : 'private' }
+DecimalNeoJSONTest >> write: anObject [
+
+	^ NeoJSONWriter toString: anObject
+]
+
+{ #category : 'accessing' }
+DecimalNeoJSONTest >> writerError [
+
+	^ Error
+]

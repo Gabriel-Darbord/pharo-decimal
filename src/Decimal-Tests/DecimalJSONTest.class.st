@@ -125,6 +125,18 @@ DecimalJSONTest >> testIntegersStayIntegers [
 ]
 
 { #category : 'tests' }
+DecimalJSONTest >> testReadsAgainWhatItWrote [
+	"A number without a point and an exponent is read as an integer."
+
+	#( '19.990' '-0.00' '0E+5' '1E+3' '-1.234567890123456789012345678901234567890E-300' ) do: [ :text |
+			| number |
+			number := self read: (self write: text asDecimal).
+			self assert: number equals: text asDecimal.
+			self assert: number printString equals: text ].
+	self assert: (self read: (self write: '120' asDecimal)) equals: 120
+]
+
+{ #category : 'tests' }
 DecimalJSONTest >> testReadsAsFarAsTheLargestExponent [
 
 	| limit |
@@ -198,9 +210,75 @@ DecimalJSONTest >> testReadsTheSignOfAZero [
 ]
 
 { #category : 'tests' }
+DecimalJSONTest >> testRefusesToWriteWhatJSONDoesNotHave [
+
+	#( 'NaN' '-NaN12' 'sNaN' 'Infinity' '-Infinity' ) do: [ :text |
+			self
+				should: [ self write: { text asDecimal } ]
+				raise: self writerError
+				whoseDescriptionIncludes: text
+				description: 'The error names the number' ]
+]
+
+{ #category : 'tests' }
 DecimalJSONTest >> testTheExtendedReaderIsNotChanged [
 
 	self assert: (self readerClass superclass on: '19.990' readStream) next class equals: 19.99 class
+]
+
+{ #category : 'tests' }
+DecimalJSONTest >> testWritesEveryDigitWhateverThePrecision [
+
+	| text |
+	text := '0.' , (String new: 5000 withAll: $7).
+	(DecimalContext precision: 3) during: [ :context |
+			self assert: (self write: text asDecimal) equals: text.
+			self assertEmpty: context signals ]
+]
+
+{ #category : 'tests' }
+DecimalJSONTest >> testWritesNumbersInsideADocument [
+
+	self
+		assert: (self write: {
+					 '19.90' asDecimal.
+					 3.
+					 (Dictionary with: 'price' -> '2.50' asDecimal) })
+		equals: '[19.90,3,{"price":2.50}]'
+]
+
+{ #category : 'tests' }
+DecimalJSONTest >> testWritesNumbersWithAllTheirDigits [
+
+	#( '19.990' '0.1234567890123456789' '-12.50' '0.00' '-0.00' '1E+3' '1.20E-9' '5' '-1.5E-999999999' ) do: [ :text |
+		self assert: (self write: text asDecimal) equals: text ]
+]
+
+{ #category : 'tests' }
+DecimalJSONTest >> testWritesOtherNumbersAsBefore [
+
+	self assert: (self write: { 19.99. 3. 1.5s2 }) equals: '[19.99,3,1.5]'
+]
+
+{ #category : 'tests' }
+DecimalJSONTest >> testWritesRandomDocuments [
+	"Python reads the file afterwards, with `scripts/random_json.py check`."
+
+	| directory file count |
+	directory := self randomDirectory ifNil: [ ^ self skip: 'DECIMAL_RANDOM_JSON names no directory' ].
+	file := directory / ('written-{1}.txt' format: { self class name }).
+	file ensureDelete.
+	count := 0.
+	file writeStreamDo: [ :stream |
+			self randomLinesIn: directory do: [ :line :index |
+					self writtenTextOf: line do: [ :text |
+							count := count + 1.
+							stream
+								nextPutAll: (STONJSON toString: {
+												 index.
+												 text });
+								nextPut: Character lf ] ] ].
+	self assert: count > 0
 ]
 
 { #category : 'private' }
@@ -225,4 +303,32 @@ DecimalJSONTest >> typed: anObject [
 	^ (anObject isDecimal
 		   ifTrue: [ 'D' ]
 		   ifFalse: [ 'I' ]) , anObject printString
+]
+
+{ #category : 'private' }
+DecimalJSONTest >> write: anObject [
+	"Answer the text in JSON that the writer makes of anObject."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'accessing' }
+DecimalJSONTest >> writerError [
+	"Answer the class of the error for an object that JSON cannot hold."
+
+	^ self subclassResponsibility
+]
+
+{ #category : 'private' }
+DecimalJSONTest >> writtenTextOf: aLine do: aBlock [
+	"Do nothing when the reader refuses the document, because of a large exponent."
+
+	| object |
+	object := aLine first = 'decimals'
+		          ifTrue: [ aLine second collect: [ :each | each asDecimal ] ]
+		          ifFalse: [
+				          [ self read: aLine second ]
+					          on: self readerError
+					          do: [ ^ self ] ].
+	aBlock value: (self write: object)
 ]

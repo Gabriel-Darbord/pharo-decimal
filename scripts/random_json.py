@@ -129,21 +129,26 @@ def write(directory, options):
             stream.write(json.dumps(line) + "\n")
 
 
-def same_number(text, value):
-    """A number without a point and an exponent is read as an integer, and an
-    integer has no sign when it is zero."""
-    expected = Decimal(text)
-    if isinstance(value, Decimal):
-        return str(value) == str(expected)
-    return expected.as_tuple().exponent == 0 and value == expected
+def is_same(expected, value):
+    """Compare all the digits. A decimal number whose text has no point and no
+    exponent, such as 5, is an integer for who reads it, and an integer has no
+    sign when it is zero."""
+    if isinstance(expected, dict):
+        return (
+            isinstance(value, dict)
+            and expected.keys() == value.keys()
+            and all(is_same(each, value[key]) for key, each in expected.items())
+        )
+    if isinstance(expected, list):
+        return isinstance(value, list) and len(expected) == len(value) and all(map(is_same, expected, value))
+    if isinstance(expected, Decimal) and expected.as_tuple().exponent == 0:
+        expected = int(expected)
+    return typed(expected) == typed(value)
 
 
 def is_right(line, written):
     kind, source, *_ = line
-    value = read(written)
-    if kind != "decimals":
-        return typed(value) == typed(read(source))
-    return len(value) == len(source) and all(map(same_number, source, value))
+    return is_same([Decimal(text) for text in source] if kind == "decimals" else read(source), read(written))
 
 
 def check_file(path, documents):
@@ -152,14 +157,14 @@ def check_file(path, documents):
     exponent beyond the range of a Float, so such a document may be missing."""
     missing = {index for index, line in enumerate(documents, 1) if line[0] != "any range"}
     wrong = 0
-    lines = path.read_text(encoding="ascii").splitlines()
+    lines = path.read_bytes().decode("utf-8").removesuffix("\n").split("\n")
     for text in lines:
         index, written = json.loads(text)
         missing.discard(index)
         if not is_right(documents[index - 1], written):
             wrong += 1
             if wrong <= 20:
-                print(f"{path.name}, document {index}: {documents[index - 1][1]!r} was written as {written!r}")
+                print(f"{path.name}, document {index}: {documents[index - 1][1]!a} was written as {written!a}")
     print(f"{path.name}: {len(lines)} documents, {wrong} wrong, {len(missing)} missing")
     return wrong + len(missing)
 
