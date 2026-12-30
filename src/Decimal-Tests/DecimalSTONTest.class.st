@@ -11,7 +11,7 @@ Class {
 
 { #category : 'private' }
 DecimalSTONTest >> expectedOutcomeOn: aString named: aFileName [
-	"STONReader computes the power of ten itself. In two files it is so large that no answer comes: 1E-10000000, which it would accept after a very long time, and an exponent of 150 digits, which no memory can hold."
+	"STONReader computes the power of ten itself. In two files it is too large for a test: 123e-10000000, which it accepts after some minutes, and an exponent of more than 100 digits, which no memory can hold."
 
 	aFileName = 'i_number_real_underflow.json' ifTrue: [ ^ #accepts ].
 	aFileName = 'i_number_huge_exp.json' ifTrue: [ ^ #refuses ].

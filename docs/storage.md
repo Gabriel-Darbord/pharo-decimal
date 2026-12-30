@@ -1,4 +1,4 @@
-# Texts, files and databases
+# Texts, JSON, files and databases
 
 ## From a text and back
 
@@ -36,22 +36,81 @@ Read the column as a text, then send `asDecimal`. With NeoCSV, for example, `add
 
 ## JSON
 
-JSON writes a number in decimal digits, but most readers make a `Float` of it. STON does so already when it writes: it writes the nearest `Float` of a decimal number, so digits are lost, and so are zeros at the end.
+JSON writes a number in decimal digits, but most readers make a `Float` of it. The two readers here make a `Decimal`, with all its digits and the zeros at its end. Each one extends a reader that you may know already:
+
+| Library | Read | Write |
+| --- | --- | --- |
+| STON, which is part of Pharo | `DecimalSTONReader` | `STONJSON` |
+| [NeoJSON](https://github.com/svenvc/NeoJSON), with the group `WithNeoJSON` | `DecimalNeoJSONReader` | `NeoJSONWriter` |
+
+This reads an invoice, adds it up, and writes it with its total:
 
 ```smalltalk
-STON toString: '0.1234567890123456789' asDecimal.   "'0.12345678901234568'"
-STON toString: '19.990' asDecimal.   "'19.99'"
+| invoice net total json |
+invoice := DecimalSTONReader fromString: '{
+	"number": "2026-17",
+	"taxRate": 0.055,
+	"lines": [
+		{ "count": 3, "price": 19.90 },
+		{ "count": 2, "price": 0.15 } ] }'.
+net := (invoice at: 'lines') inject: 0 into: [ :sum :line |
+	(line at: 'count') * (line at: 'price') + sum ].
+net.   "60.00"
+total := net + (net * (invoice at: 'taxRate') roundedTo: 2 mode: #halfUp).
+total.   "63.30"
+invoice at: 'total' put: total.
+json := STONJSON toString: invoice.
+(DecimalSTONReader fromString: json) at: 'total'.   "63.30"
+STONJSON toString: { net. total }.   "'[60.00,63.30]'"
 ```
 
-So give STON the text of the number, and not the number. For other writers of JSON, do the same when both sides can agree on it:
+With NeoJSON, only the names of the classes change. The mappings of NeoJSON work with this reader too:
 
 ```smalltalk
-| text |
-text := STON toString: '19.990' asDecimal printString.
-(STON fromString: text) asDecimal.   "19.990"
+| prices |
+prices := DecimalNeoJSONReader fromString: '[19.90, 0.1234567890123456789]'.
+prices sum.   "20.0234567890123456789"
+NeoJSONWriter toString: prices.   "'[19.90,0.1234567890123456789]'"
 ```
 
-An infinity and a NaN have no place in JSON.
+### What is read
+
+- A number with a point or an exponent becomes a `Decimal`. The precision of the context does not matter: no digit is rounded.
+- A number without them stays an integer. So the total `60` is an `Integer`, and `60.00` is a `Decimal`. Send `asDecimal` when you need a `Decimal` in both cases.
+- A large exponent makes no row of zeros: `1E999999999` takes no more memory than `1E9`. `DecimalSTONReader` reads it, and refuses an exponent with more than 18 digits. `DecimalNeoJSONReader` refuses an exponent beyond those of a `Float`, below -1022 or above 1023, because NeoJSON does.
+
+For all other texts, a reader accepts and refuses what the one that it extends does.
+
+Only these two classes give decimal numbers. `STON fromString:`, `STONJSON fromString:` and `NeoJSONReader` still answer a `Float`, so other code in the image reads what it did before:
+
+```smalltalk
+(STONJSON fromString: '19.990') class = 19.99 class.   "true"
+```
+
+### What is written
+
+- All digits are written, and the zeros at the end. A number whose text has an exponent, such as `1.2E+3`, is written so. This is valid in JSON.
+- A `Decimal` without decimals, such as `60`, is written without a point. It is an integer for who reads it.
+- JSON has no NaN and no infinity. Writing one raises an error. It is not written as `null`, because a missing amount and a wrong computation are not the same.
+
+```smalltalk
+STONJSON toString: Decimal infinity.   "raises STONWriterError"
+NeoJSONWriter toString: Decimal nan.   "raises Error"
+```
+
+When the reader on the other side makes a `Float` of each number, agree on a text: write `printString`, and send `asDecimal` to what you read.
+
+## STON
+
+STON saves the text of a decimal number, and reads it again with the same digits and zeros. NaN and the infinities are saved too.
+
+```smalltalk
+STON toString: '19.990' asDecimal.   "'Decimal[''19.990'']'"
+STON fromString: (STON toString: '19.990' asDecimal).   "19.990"
+STON fromString: (STON toString: Decimal infinity).   "Infinity"
+```
+
+To read a file in STON, use `STON` and not `DecimalSTONReader`, which makes a `Decimal` of every number with a point.
 
 ## A column of a database
 
