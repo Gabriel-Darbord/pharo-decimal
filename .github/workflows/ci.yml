@@ -38,7 +38,7 @@ jobs:
         run: |
           sh scripts/test_data.sh "$RUNNER_TEMP/decimal"
           cat "$RUNNER_TEMP/decimal/environment" >> "$GITHUB_ENV"
-      - uses: hpi-swa/setup-smalltalkCI@bd371622e26479466c994aa017a562df71b26957 # 1.6.4
+      - uses: hpi-swa/setup-smalltalkCI@64c789f2cac8fd933a36ec4f2d6c0b4ee1ca6452 # 1.6.6
         with:
           smalltalk-image: ${{ matrix.smalltalk }}
       - run: smalltalkci -s ${{ matrix.smalltalk }}
